@@ -7,7 +7,7 @@ import {
   Mic, Play, Pause, ArrowDown, MoreHorizontal, MoreVertical, Paperclip, Pencil, Pin, Plus, Reply,
   Search, Send, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserPlus,
   UserRound, Users, Volume2, VolumeX, X, Palette, Camera, Link2, Menu, Phone, Video,
-  CalendarPlus, FolderHeart, FileUp, Square, CircleCheck, Info, CheckCircle2
+  CalendarPlus, FolderHeart, FileUp, Square, CircleCheck, Info, CheckCircle2, Sun, Moon
 } from "lucide-react";
 import "@fontsource/dm-sans/400.css";
 import "@fontsource/dm-sans/500.css";
@@ -26,6 +26,7 @@ const EMPTY_DATA = { conversations: [], contacts: [], saved: [], events: [], tas
 const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 2);
 const APP_VERSION_NAME = import.meta.env.VITE_APP_VERSION_NAME || "0.4.0";
 const UPDATE_MANIFEST_URL = String(import.meta.env.VITE_UPDATE_MANIFEST_URL || "/update-manifest.json");
+const THEME_OPTIONS = [{id:"prism",label:"Prism",detail:"Vivid light",icon:Sparkles},{id:"meadow",label:"Meadow",detail:"Fresh light",icon:Sun},{id:"midnight",label:"Midnight",detail:"Deep dark",icon:Moon}];
 
 async function api(url, options = {}) {
   const headers = { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
@@ -117,7 +118,9 @@ function NavItem({ active, icon: Icon, label, count, onClick }) {
   </button>;
 }
 
-function AuthScreen({ onAuthed }) {
+function ThemePicker({theme,onChange,compact=false}) { return <div className={"theme-picker"+(compact?" theme-picker--compact":"")} role="group" aria-label="Color theme">{THEME_OPTIONS.map(option=>{const Icon=option.icon;return <button key={option.id} type="button" className={"theme-choice"+(theme===option.id?" theme-choice--active":"")} data-theme-choice={option.id} aria-pressed={theme===option.id} onClick={()=>onChange(option.id)}><span className={"theme-swatch theme-swatch--"+option.id}><Icon size={16}/></span><span><b>{option.label}</b>{!compact&&<small>{option.detail}</small>}</span>{theme===option.id&&<Check size={15} className="theme-choice-check"/>}</button>;})}</div>;}
+
+function AuthScreen({ onAuthed, theme, onThemeChange }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -140,6 +143,7 @@ function AuthScreen({ onAuthed }) {
       <div className="auth-footer"><ShieldCheck size={14}/> Your conversations, your circle.</div>
     </div>
     <div className="auth-form-side">
+      <div className="auth-theme-control"><span className="eyebrow">APPEARANCE</span><ThemePicker theme={theme} onChange={onThemeChange} compact/></div>
       <form className="auth-card" onSubmit={submit}>
         <span className="eyebrow">{mode === "login" ? "WELCOME BACK" : "MAKE YOURSELF AT HOME"}</span>
         <h2>{mode === "login" ? "Good to see you." : "A space of your own."}</h2>
@@ -448,7 +452,7 @@ function PeoplePage({ data, onOpen, onNewContact }) {
   </div>;
 }
 
-function SettingsPage({ user, onSaveProfile, onLogout, browserNotifications, setBrowserNotifications, pushEnabled, onEnablePush, sessions=[], onRevokeSession, onExport, onBackup, onUploadAvatar, onRemoveAvatar, canInstall, onInstall, onGenerateRecoveryCode, toastError }) {
+function SettingsPage({ user, onSaveProfile, onLogout, browserNotifications, setBrowserNotifications, pushEnabled, onEnablePush, sessions=[], onRevokeSession, onExport, onBackup, onUploadAvatar, onRemoveAvatar, canInstall, onInstall, onGenerateRecoveryCode, toastError, theme, onThemeChange }) {
   const [name,setName]=useState(user.name);
   const [status,setStatus]=useState(user.status||"Around today");
   const [bio,setBio]=useState(user.bio||"");
@@ -460,6 +464,8 @@ function SettingsPage({ user, onSaveProfile, onLogout, browserNotifications, set
   return <div className="page-scroll settings-page"><PageHeader eyebrow="MAKE YOURSELF AT HOME" title="Your space" detail="A few small things to make Morrow feel like yours."/>
     <section className="profile-card profile-card-rich"><Avatar name={user.name} size="large" avatarUrl={user.avatarUrl}/><div><b>{user.name}</b><span>@{user.username} · Your personal space</span><div className="avatar-actions"><label className="avatar-upload">Change profile photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)onUploadAvatar(file);e.target.value="";}}/></label>{user.avatarUrl&&<button className="text-button avatar-remove" onClick={onRemoveAvatar}>Remove photo</button>}</div></div><span className="profile-presence">● Here today</span></section>
     <IdentityCard user={user} toastError={toastError}/>
+
+    <section className="settings-group"><h3>Appearance</h3><div className="surface-card settings-surface appearance-surface"><div className="appearance-intro"><div><b>Make Morrow feel like yours</b><span>Choose a visual atmosphere. Your choice stays on this device.</span></div><Palette size={19}/></div><ThemePicker theme={theme} onChange={onThemeChange}/></div></section>
 
     <section className="settings-group"><h3>Devices & sessions</h3><div className="surface-card settings-surface">
       <p className="settings-supporting">See where your account is signed in. Revoke a session you no longer recognize.</p>
@@ -493,6 +499,7 @@ function SettingsPage({ user, onSaveProfile, onLogout, browserNotifications, set
 
 function App() {
   const [user,setUser]=useState(null);
+  const [theme,setTheme]=useState(()=>{const saved=localStorage.getItem("morrow-theme");return THEME_OPTIONS.some(option=>option.id===saved)?saved:"prism";});
   const [releaseInfo,setReleaseInfo]=useState(null);
   const [serviceHealth,setServiceHealth]=useState("checking");
   const [data,setData]=useState(EMPTY_DATA);
@@ -530,6 +537,8 @@ function App() {
   const audioChunks=useRef([]);
   const socketRef=useRef(null);
   const call=useCallSystem({ socketRef, user, notify: notifyError });
+
+  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem("morrow-theme",theme);},[theme]);
 
   const refresh=useCallback(async()=>{const [result,sessionResult]=await Promise.all([api("/api/bootstrap"),api("/api/sessions")]);result.sessions=sessionResult.sessions||[];setData(result);return result;},[]);
   const active=useMemo(()=>data.conversations.find(c=>c.id===activeId)||null,[data.conversations,activeId]);
@@ -766,7 +775,7 @@ function App() {
 
   if(window.location.pathname.startsWith("/p/")) return <PublicProfilePage username={decodeURIComponent(window.location.pathname.slice(3).split("/")[0])}/>;
   if(loading)return <div className="loading-screen"><span className="brand-mark"><Leaf size={21}/></span><b>morrow.</b><small>Finding your space...</small></div>;
-  if(!user)return <AuthScreen onAuthed={authed}/>;
+  if(!user)return <AuthScreen onAuthed={authed} theme={theme} onThemeChange={setTheme}/>;
 
   const inboxView=["chats","groups","archive"].includes(view);
   const nav=()=><>
@@ -796,7 +805,7 @@ function App() {
         <ConversationView conversation={active} user={user} data={data} draft={draft} setDraft={changeDraft} busy={busy} voiceDraft={voiceDraft} onSendVoice={sendVoiceDraft} onDiscardVoice={discardVoiceDraft} typingUsers={active?Object.entries(typingByConversation[active.id]||{}).filter(([id])=>id!==user.id).map(([,name])=>name):[]} connected={socketConnected} onTyping={()=>{if(active?.id)socketRef.current?.emit("typing",active.id);}} unreadAfter={active?unreadAnchors[active.id]:undefined} onBulkDelete={bulkDelete} replyTo={replyTo} setReplyTo={setReplyTo} onSend={sendMessage} onAttach={e=>{const file=e.target.files?.[0];if(file)uploadFile(file);e.target.value="";}} onVoice={voiceAction} onMessageAction={messageAction} onVote={vote} onRemind={message=>setModal({type:"reminder",initial:{messageId:message.id,messagePreview:message.content,remindAt:toLocalInput(Date.now()+3600000),note:""}})} onSchedule={()=>setModal({type:"schedule",initial:{content:draft,sendAt:toLocalInput(Date.now()+3600000)}})} onOpenBoard={()=>{setView("board");setMobileChatOpen(false);}} onCall={(video)=>call.start(active,video)} onOpenSettings={()=>setModal({type:"settings",initial:active?{name:active.name,description:active.description,accent:active.accent,wallpaper:active.wallpaper,expirySeconds:active.expirySeconds,pinned:active.pinned,muted:active.muted,notifications:active.notifications}:{}})} onOpenShared={()=>{setView("shared");setMobileChatOpen(false);}} onOpenPoll={()=>setModal({type:"poll",initial:{options:["",""]}})} onOpenEvent={()=>setModal({type:"event"})} onBack={()=>setMobileChatOpen(false)}/>
       </div></>:null}
       {view==="people"&&<PeoplePage data={data} onOpen={openPerson} onNewContact={()=>setModal({type:"addContact"})}/>}
-      {view==="settings"&&<SettingsPage user={user} onSaveProfile={profileSave} onLogout={logout} browserNotifications={browserNotifications} setBrowserNotifications={toggleNotifications} pushEnabled={pushEnabled} onEnablePush={enablePush} sessions={data.sessions||[]} onRevokeSession={revokeSession} onExport={exportData} onBackup={createBackup} onUploadAvatar={uploadAvatar} onRemoveAvatar={removeAvatar} canInstall={Boolean(installPrompt)} onInstall={installMorrow} onGenerateRecoveryCode={generateRecoveryCode} toastError={notifyError}/>}
+      {view==="settings"&&<SettingsPage user={user} theme={theme} onThemeChange={setTheme} onSaveProfile={profileSave> onLogout={logout} browserNotifications={browserNotifications} setBrowserNotifications={toggleNotifications} pushEnabled={pushEnabled} onEnablePush={enablePush} sessions={data.sessions||[]} onRevokeSession={revokeSession} onExport={exportData} onBackup={createBackup} onUploadAvatar={uploadAvatar} onRemoveAvatar={removeAvatar} canInstall={Boolean(installPrompt)} onInstall={installMorrow} onGenerateRecoveryCode={generateRecoveryCode} toastError={notifyError}/>}
       {view==="today"&&<TodayPage data={{...data,user}} onCreateNote={createDailyNote} onCancelScheduled={cancelScheduled} onCancelReminder={cancelReminder} onOpenConversation={openConversation} onExport={exportData} onBackup={createBackup} onOpenSaved={()=>setView("saved")} onOpenSettings={()=>setView("settings")} toastError={notifyError}/>}
       {view==="board"&&<NoticeboardPage key={active?.id+":"+pendingNoticeRefresh} conversation={active} user={user} onBack={()=>{setView("chats");setMobileChatOpen(true);}} onOpenConversation={openConversation} toastError={notifyError}/ >}
       {view==="shared"&&<SharedPage data={data} activeConversationId={activeId} onSelectSpace={setActiveId} onTask={taskAction} onCreateTask={createTask} onCreateGroup={()=>setModal({type:"group"})} onCreateEvent={(groupId)=>{if(groupId){setActiveId(groupId);setModal({type:"event"});}else notifyError("Create a group first to plan something together.");}} onCreateMemory={(groupId)=>{if(groupId){setActiveId(groupId);setModal({type:"memory"});}else notifyError("Create a group first to save shared memories.");}} onOpenConversation={id=>openConversation(id)}/>}
