@@ -30,7 +30,7 @@ The Fedora deployment listens on port 5188 and is exposed through this private T
 
 `https://fedora-1.tail0b4b1a.ts.net/`
 
-The service is exposed publicly over HTTPS using Tailscale Funnel. Visitors do not need to join the tailnet or be on the same Wi-Fi. The Fedora host must remain powered on and connected to Tailscale.
+The app is configured to use the Tailscale Funnel hostname for public HTTPS access. Funnel activation on the Fedora host is still pending; until it is enabled, off-tailnet phones cannot connect. Once active, visitors will not need Tailscale or the same Wi-Fi. The Fedora host must remain powered on and connected to Tailscale.
 
 ## Android app
 
