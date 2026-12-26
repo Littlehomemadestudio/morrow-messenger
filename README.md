@@ -26,19 +26,19 @@ For development:
 npm run dev
 ```
 
-The Fedora deployment listens on `127.0.0.1:5188` and is exposed through Tailscale Funnel at this public HTTPS address:
+The hosted Morrow instance runs at this public HTTPS address:
 
-`https://fedora-1.tail0b4b1a.ts.net/`
+`https://morrow-messenger-g3vx.zai-ai.site/`
 
-Tailscale Funnel is active. Phones can connect over mobile data or another Wi-Fi network without installing Tailscale. The Fedora host must remain powered on and connected to Tailscale for the service to stay available.
+It is served from the packaged Morrow server (Node HTTP API, SQLite, Socket.IO). Set `MORROW_DATA_DIR` to keep the SQLite database, uploads and keys on a persistent volume; otherwise data lives in `data/` next to the server. Self-hosting on another machine works the same way: build the client, run `npm run server` behind any HTTPS endpoint.
 
 ## Android app
 
-The Android application ID is `studio.littlehomemade.morrow`. The Android client is configured to use this public API origin:
+The Android application ID is `studio.littlehomemade.morrow`. The Android package is a thin remote-web shell: it opens the hosted Morrow website in a WebView and shows no bundled UI.
 
-`https://fedora-1.tail0b4b1a.ts.net`
+**The Android app connects to the public hosted URL and does not require Tailscale or a specific Wi-Fi network. The APK contains the website address, not server credentials or database data.**
 
-**The Android app connects to the public HTTPS Funnel URL and does not require Tailscale on the phone or the same Wi-Fi network. The APK contains the API hostname, not server credentials or database data.
+The shell requests `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` and `CAMERA` so in-app voice and video calls work in the WebView, and it enables third-party cookies so the cross-site session persists.
 
 ### Build locally
 
@@ -63,6 +63,8 @@ VITE_API_BASE_URL=https://your-server.example npm run build
 npx cap sync android
 ```
 
+A second, dependency-free APK shell lives in `webview-apk/`. It is a standalone WebView package (no Capacitor, no Gradle) that simply points at the hosted website; `webview-apk/build.sh` compiles, dexes, packages and signs it with aapt2/d8/apksigner.
+
 ### GitHub Actions
 
 Every push to `main` and every manual workflow dispatch runs `.github/workflows/android.yml`.
@@ -79,16 +81,18 @@ The APK is debug-signed for direct testing and sideloading. It is not a Play Sto
 
 ### Native app notes
 
-- The Android WebView uses the bundled application assets and contacts the backend over HTTPS.
-- The API allows credentialed requests only from the Capacitor origins `https://localhost` and `capacitor://localhost`, plus any explicitly configured `MORROW_ALLOWED_ORIGINS`.
-- The Android client uses secure, HTTP-only cross-origin session cookies. Third-party cookies are enabled only inside the app's WebView so the remote session can persist.
+- The Android WebView loads the hosted website directly (Capacitor `server.url`); bundled assets are only a fallback shell.
+- The API answers cross-origin requests from **any** origin (CORS is open): it echoes the caller's origin back with `Access-Control-Allow-Credentials: true`, so the hosted site, the Android shell and third-party clients all work without origin allow-lists. `MORROW_ALLOWED_ORIGINS` is no longer used.
+- Session cookies use `SameSite=None; Secure` whenever the request origin differs from the serving host (native WebView, third-party clients) and `SameSite=Lax` for same-site browsers.
 - The web service worker is skipped in the native shell. Native push notifications are not configured with Firebase Cloud Messaging.
 - Android system bars, keyboard resize behavior, safe-area padding and app icons use the Morrow palette and layout.
+- The hosted site injects a small "Made with Z.ai" badge in the bottom-right corner. When the badge is present the app lifts all bottom-anchored UI (navigation dock, composer, toasts, call controls) so nothing is hidden underneath it; self-hosted installs without the badge keep the original spacing.
 
 ## Features
 
 ### Messaging
 - Persistent direct and group conversations with live Socket.IO delivery.
+- 1:1 voice and video calls with ringing, mute, camera controls, missed-call history entries and automatic recovery from brief connection drops.
 - Replies, edits, deletion, forwarding, emoji reactions, bookmarks, shared pins, multi-select deletion, timestamps and read receipts.
 - Typing indicators, online presence, local drafts and an offline text-message retry queue.
 - Scheduled messages and message reminders.
@@ -131,23 +135,37 @@ Back up the entire `data/` directory together. Without `data/.message-key`, encr
 
 ## Known limitations
 
-- Voice and video calling are not implemented. A production calling system needs WebRTC signalling, STUN/TURN connectivity and a call lifecycle. Group calls would need an SFU.
+- Calls are 1:1 voice and video (WebRTC peer-to-peer with STUN, optional TURN). Group calls would still need an SFU. Set `MORROW_TURN_URL`, `MORROW_TURN_USERNAME` and `MORROW_TURN_CREDENTIAL` on the server to add a TURN relay for restrictive networks.
 - Native Android push notifications are not connected to FCM. Web Push is for supported browser/PWA contexts.
 - Background browser push depends on notification permission and the browser/device push service.
 - The offline queue stores text messages only. Attachments are not queued while offline.
 - Automatic translation is not connected to a translation provider.
 - Recovery uses one-time codes, not email verification or email-based password reset.
-- The service is publicly reachable through Tailscale Funnel. Accounts use username/password sessions and basic in-memory login throttling. Registration is open to anyone who can reach the URL. This is a small self-hosted service, not a hardened production security product; keep backups private and avoid storing highly sensitive information.
+- The service is publicly reachable. Accounts use username/password sessions and basic in-memory login throttling. Registration is open to anyone who can reach the URL, and CORS is open to any origin by design. This is a small self-hosted service, not a hardened production security product; keep backups private and avoid storing highly sensitive information.
+
+## Testing calls
+
+`scripts/test-calls.mjs` is an end-to-end signalling test: it registers two users, connects two real Socket.IO clients and walks the full call lifecycle (answered call with ICE relay and renegotiation, decline, cancel, busy, offline callee, invalid payloads, disconnect grace, call history).
+
+```bash
+npm run build
+MORROW_DATA_DIR=/tmp/morrow-test PORT=3111 MORROW_HOST=127.0.0.1 node server/index.js &
+TEST_BASE=http://127.0.0.1:3111 node scripts/test-calls.mjs
+```
 
 ## Main files
 
+- `src/Call.jsx` — 1:1 voice/video call engine, ringing and recovery, plus the call screen overlay.
+- `src/CallPreview.jsx` — visual-development harness for the call screens, rendered only when a build sets `VITE_CALL_PREVIEW=1`.
 - `src/App.jsx` — React application and interactions.
 - `src/PlusFeatures.jsx` — Today, noticeboard, identity-card and availability views.
 - `src/network.js` — Native API origin and response URL handling.
 - `src/styles.css` — responsive visual system and glass styling.
+- `src/call-screen.css` — call screen styles and the badge-clearance rules that lift bottom-anchored UI above the published site's badge.
 - `src/pwa.js` and `public/sw.js` — service worker and web push behavior.
-- `server/index.js` — HTTP API, SQLite persistence, session auth, encryption, Web Push and Socket.IO.
+- `server/index.js` — HTTP API, SQLite persistence, session auth, encryption, Web Push, Socket.IO and WebRTC call signalling.
 - `capacitor.config.ts` and `android/` — Android app shell.
+- `webview-apk/` — standalone WebView APK shell that points at the hosted website.
 - `.github/workflows/android.yml` — CI build and Android emulator smoke test.
 
 ## Releases and interactive reader
