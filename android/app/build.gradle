@@ -7,8 +7,10 @@ android {
         applicationId "studio.littlehomemade.morrow"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode (project.findProperty("MORROW_VERSION_CODE") ?: System.getenv("MORROW_VERSION_CODE") ?: "2").toString().toInteger()
-        versionName (project.findProperty("MORROW_VERSION_NAME") ?: System.getenv("MORROW_VERSION_NAME") ?: "0.4.0").toString()
+        def morrowVersionCode = project.hasProperty("MORROW_VERSION_CODE") ? project.property("MORROW_VERSION_CODE").toString().toInteger() : 2
+        def morrowVersionName = project.hasProperty("MORROW_VERSION_NAME") ? project.property("MORROW_VERSION_NAME").toString() : "0.4.0"
+        versionCode = morrowVersionCode
+        versionName = morrowVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
