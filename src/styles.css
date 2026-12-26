@@ -1495,3 +1495,174 @@ html, body, #root { height:100%; min-height:0; overflow:hidden; }
   .app-shell--chat-open .mobile-nav { display:none !important; }
   .conversation-host--open { height:100dvh; }
 }
+
+
+/* Morrow viewport scrolling and interaction refinement (2026-12) */
+/* Keep the document fixed; let each content surface own its scroll region. */
+html, body, #root {
+  width:100%;
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+}
+.app-shell {
+  width:100%;
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+}
+.workspace {
+  min-height:0;
+}
+.page-scroll,
+.settings-page {
+  display:block;
+  min-width:0;
+  min-height:0;
+  height:100%;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(117,148,121,.42) transparent;
+  scroll-padding-block:20px 124px;
+  padding-bottom:124px !important;
+}
+.page-scroll::-webkit-scrollbar,
+.settings-page::-webkit-scrollbar {
+  width:7px;
+}
+.page-scroll::-webkit-scrollbar-track,
+.settings-page::-webkit-scrollbar-track {
+  background:transparent;
+}
+.page-scroll::-webkit-scrollbar-thumb,
+.settings-page::-webkit-scrollbar-thumb {
+  border:2px solid transparent;
+  border-radius:20px;
+  background:rgba(117,148,121,.42);
+  background-clip:padding-box;
+}
+.page-scroll::-webkit-scrollbar-thumb:hover,
+.settings-page::-webkit-scrollbar-thumb:hover {
+  background:rgba(91,126,98,.68);
+  background-clip:padding-box;
+}
+.settings-page {
+  overscroll-behavior:contain;
+}
+.settings-page > :last-child {
+  margin-bottom:12px;
+}
+@media (min-width:801px) {
+  .workspace {
+    min-height:0;
+    overflow:hidden;
+  }
+  .page-scroll,
+  .settings-page {
+    height:100%;
+    padding:24px 34px 124px !important;
+  }
+}
+@media (max-width:800px) {
+  .workspace {
+    min-height:0;
+    overflow:hidden;
+  }
+  .page-scroll,
+  .settings-page {
+    width:100%;
+    height:100%;
+    min-height:0;
+    padding:calc(18px + env(safe-area-inset-top)) 15px calc(124px + env(safe-area-inset-bottom)) !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  .settings-page .page-header {
+    margin-bottom:18px;
+  }
+  .people-grid {
+    padding-bottom:8px;
+  }
+}
+/* The fixed navigation dock must never obscure the final interactive row. */
+.mobile-nav {
+  z-index:45;
+}
+@media (max-width:800px) {
+  .mobile-nav {
+    bottom:calc(8px + env(safe-area-inset-bottom));
+  }
+  .app-shell--chat-open .mobile-nav {
+    display:none !important;
+  }
+}
+/* Small, purposeful motion. All movement respects reduced-motion settings. */
+.auth-card {
+  animation:morrow-auth-enter .48s cubic-bezier(.2,.72,.24,1) both;
+}
+.auth-orbit:before {
+  animation:morrow-orbit-breathe 7s ease-in-out infinite;
+  transform-origin:50% 50%;
+}
+.auth-orbit i {
+  animation:morrow-orbit-point 4.8s ease-in-out infinite;
+}
+.auth-orbit b {
+  animation:morrow-orbit-point 5.8s ease-in-out infinite reverse;
+}
+.auth-card input,
+.input-with-icon {
+  transition:border-color .18s ease,background .18s ease,box-shadow .18s ease;
+}
+.auth-card input:focus,
+.input-with-icon:focus-within {
+  border-color:#91ad96;
+  background:#fff;
+  box-shadow:0 0 0 3px rgba(120,150,129,.11);
+}
+.auth-footer {
+  color:#637a67;
+}
+.primary-button:not(:disabled),
+.auth-submit:not(:disabled) {
+  transition:transform .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.primary-button:not(:disabled):hover,
+.auth-submit:not(:disabled):hover {
+  transform:translateY(-1px);
+}
+.primary-button:not(:disabled):active,
+.auth-submit:not(:disabled):active {
+  transform:translateY(0) scale(.985);
+}
+@keyframes morrow-auth-enter {
+  from { opacity:0; transform:translateY(12px) scale(.99); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes morrow-orbit-breathe {
+  0%,100% { opacity:.55; transform:scale(.97); }
+  50% { opacity:.9; transform:scale(1.035); }
+}
+@keyframes morrow-orbit-point {
+  0%,100% { transform:translate3d(0,0,0); opacity:.72; }
+  50% { transform:translate3d(3px,-5px,0); opacity:1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .auth-card,
+  .auth-orbit:before,
+  .auth-orbit i,
+  .auth-orbit b {
+    animation:none !important;
+  }
+  .primary-button,
+  .auth-submit,
+  .auth-card input,
+  .input-with-icon {
+    transition:none !important;
+  }
+}
