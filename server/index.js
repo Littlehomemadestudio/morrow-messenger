@@ -223,7 +223,7 @@ function allowAuthAttempt(req,res,key,limit) {
   return true;
 }
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
-const safeUser = (u) => u && ({ id: u.id, username: u.username, email: u.email, name: u.name, status: u.status, bio: u.bio, isAdmin: Boolean(u.is_admin), avatarUrl: u.avatar_id ? "/api/avatars/" + u.id : null });
+const safeUser = (u) => u && ({ id: u.id, username: u.username, email: u.email, name: u.name, status: u.status, bio: u.bio, isAdmin: Boolean(u.is_admin), avatarUrl: u.avatar_id ? "/api/avatars/" + u.id + "?v=" + u.avatar_id : null });
 const selectUser = DB.prepare("SELECT * FROM users WHERE id = ?");
 const selectConversationMember = DB.prepare("SELECT 1 FROM members WHERE conversation_id = ? AND user_id = ?");
 const selectMessage = DB.prepare("SELECT * FROM messages WHERE id = ?");
@@ -417,7 +417,9 @@ function bootstrap(user) {
     .map((r) => getConversation(r.conversation_id, user.id))
     .filter(Boolean)
     .sort((a, b) => (b.lastMessage?.createdAt || 0) - (a.lastMessage?.createdAt || 0));
-  const contacts = DB.prepare("SELECT u.id,u.username,u.name,u.status,u.bio FROM contacts c JOIN users u ON u.id=c.contact_id WHERE c.user_id=? ORDER BY u.name").all(user.id).map((p)=>({...p,online:(onlineCounts.get(p.id)||0)>0}));
+  const contacts = DB.prepare("SELECT u.id,u.username,u.name,u.status,u.bio,u.avatar_id FROM contacts c JOIN users u ON u.id=c.contact_id WHERE c.user_id=? ORDER BY u.name").all(user.id).map(({avatar_id,...p})=>({...p,online:(onlineCounts.get(p.id)||0)>0,avatarUrl:avatar_id?"/api/avatars/"+p.id+"?v="+avatar_id:null}));
+  const connectedIds = new Set(contacts.map((contact)=>contact.id));
+  const people = DB.prepare("SELECT id,username,name,status,bio,avatar_id FROM users WHERE id<>? ORDER BY name COLLATE NOCASE").all(user.id).map(({avatar_id,...p})=>({...p,connected:connectedIds.has(p.id),online:(onlineCounts.get(p.id)||0)>0,avatarUrl:avatar_id?"/api/avatars/"+p.id+"?v="+avatar_id:null}));
   const saved = DB.prepare("SELECT m.* FROM bookmarks b JOIN messages m ON m.id=b.message_id WHERE b.user_id=? ORDER BY b.created_at DESC LIMIT 100").all(user.id).map((m) => getMessage(m, user.id));
   const events = DB.prepare("SELECT e.*,u.name AS creator FROM events e JOIN members m ON m.conversation_id=e.conversation_id JOIN users u ON u.id=e.creator_id WHERE m.user_id=? ORDER BY e.starts_at ASC LIMIT 100").all(user.id).map((e) => ({
     id:e.id, conversationId:e.conversation_id, title:e.title, description:e.description, location:e.location, startsAt:e.starts_at,
@@ -434,7 +436,7 @@ function bootstrap(user) {
   const reminders = DB.prepare("SELECT r.*,m.content FROM reminders r JOIN messages m ON m.id=r.message_id WHERE r.user_id=? AND r.fired_at IS NULL ORDER BY r.remind_at ASC LIMIT 100").all(user.id).map((x) => ({ id:x.id, messageId:x.message_id, conversationId:x.conversation_id, conversationName:getConversationName(x.conversation_id,user.id), content:decryptText(x.content), note:decryptText(x.note), remindAt:x.remind_at, createdAt:x.created_at }));
   const dailyNotes = DB.prepare("SELECT n.id,n.user_id,n.created_at,n.expires_at,u.name,u.username,u.avatar_id,n.content FROM daily_notes n JOIN users u ON u.id=n.user_id WHERE (n.user_id=? OR EXISTS(SELECT 1 FROM contacts c WHERE c.user_id=? AND c.contact_id=n.user_id)) AND n.expires_at>? ORDER BY n.created_at DESC LIMIT 50").all(user.id,user.id,now()).map((x) => ({ id:x.id, userId:x.user_id, name:x.name, username:x.username, avatarUrl:x.avatar_id?"/api/avatars/"+x.user_id:null, content:decryptText(x.content), createdAt:x.created_at, expiresAt:x.expires_at, mine:x.user_id===user.id }));
   const sessions = DB.prepare("SELECT token_hash,created_at,last_seen_at,user_agent FROM sessions WHERE user_id=? AND expires_at>? ORDER BY last_seen_at DESC").all(user.id,now()).map((x) => ({ id:x.token_hash, createdAt:x.created_at, lastSeenAt:x.last_seen_at, userAgent:x.user_agent }));
-  return { user:safeUser(selectUser.get(user.id)), conversations, contacts, saved, events, tasks, memories, scheduled, reminders, dailyNotes, sessions };
+  return { user:safeUser(selectUser.get(user.id)), conversations, contacts, people, saved, events, tasks, memories, scheduled, reminders, dailyNotes, sessions };
 }
 function addMember(conversationId, userId, role = "member") {
   DB.prepare("INSERT OR IGNORE INTO members(conversation_id,user_id,role,joined_at) VALUES(?,?,?,?)").run(conversationId,userId,role,now());
@@ -656,10 +658,20 @@ const server = http.createServer(async (req,res) => {
         }
         return json(res,200,{user:safeUser(selectUser.get(user.id))});
       }
+      if(pathname==="/api/profile/avatar" && req.method==="DELETE") {
+        const previous=DB.prepare("SELECT avatar_id FROM users WHERE id=?").get(user.id)?.avatar_id;
+        if(previous) {
+          const old=DB.prepare("SELECT disk_name FROM profile_media WHERE id=? AND user_id=?").get(previous,user.id);
+          DB.prepare("DELETE FROM profile_media WHERE id=? AND user_id=?").run(previous,user.id);
+          DB.prepare("UPDATE users SET avatar_id=NULL WHERE id=?").run(user.id);
+          if(old) try{fs.unlinkSync(path.join(DATA,"avatars",old.disk_name));}catch{}
+        }
+        return json(res,200,{user:safeUser(selectUser.get(user.id))});
+      }
       const avatarMatch=pathname.match(/^\/api\/avatars\/([^/]+)$/);
       if(avatarMatch && req.method==="GET") {
         const targetId=avatarMatch[1];
-        const allowed=targetId===user.id||Boolean(DB.prepare("SELECT 1 FROM contacts WHERE user_id=? AND contact_id=?").get(user.id,targetId))||Boolean(DB.prepare("SELECT 1 FROM members a JOIN members b ON a.conversation_id=b.conversation_id WHERE a.user_id=? AND b.user_id=?").get(user.id,targetId));
+        const allowed=Boolean(selectUser.get(targetId));
         const profile=DB.prepare("SELECT avatar_id FROM users WHERE id=?").get(targetId);
         if(!allowed||!profile?.avatar_id) return json(res,404,{error:"Profile image not found."});
         const media=DB.prepare("SELECT * FROM profile_media WHERE id=? AND user_id=?").get(profile.avatar_id,targetId);
@@ -791,8 +803,8 @@ const server = http.createServer(async (req,res) => {
         const b=await readBody(req,32*1024), memberIds=Array.isArray(b.memberIds)?b.memberIds.filter((x)=>typeof x==="string").slice(0,30):[];
         const type=b.type==="group"?"group":"direct";
         if(type==="direct" && memberIds.length!==1) return json(res,400,{error:"Choose one person for a direct conversation."});
-        const allowed=memberIds.filter((memberId)=>selectUser.get(memberId) && (DB.prepare("SELECT 1 FROM contacts WHERE user_id=? AND contact_id=?").get(user.id,memberId)));
-        if(allowed.length!==memberIds.length) return json(res,403,{error:"Add people to your circle before starting a conversation."});
+        const allowed=[...new Set(memberIds)].filter((memberId)=>memberId!==user.id && selectUser.get(memberId));
+        if(allowed.length!==memberIds.length) return json(res,400,{error:"Choose valid people for your group."});
         if(type==="group" && allowed.length<1) return json(res,400,{error:"Choose at least one person for your group."});
         const name=String(b.name||"").trim().slice(0,60);
         if(type==="group" && !name) return json(res,400,{error:"Give your group a name."});

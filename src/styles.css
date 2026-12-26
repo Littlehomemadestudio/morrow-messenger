@@ -1403,3 +1403,17 @@ button:active:not(:disabled) { transform:scale(.975); }
     transition-duration:.01ms !important;
   }
 }
+
+/* Compact navigation and restrained transitions. */
+.mobile-nav { height:60px !important; padding:4px 7px !important; border-radius:20px !important; animation:dock-enter-compact .22s ease-out both !important; }
+.mobile-nav .nav-item { height:48px !important; gap:3px !important; font-size:9px !important; transition:color .14s ease,background .14s ease !important; }
+.mobile-nav .nav-item::before,.mobile-nav .nav-item::after { transition:none !important; }
+.mobile-nav .nav-item>svg { width:19px !important; height:19px !important; transition:none !important; }
+.mobile-nav .nav-item:hover { transform:none !important; }
+.page-scroll,.people-page,.shared-page,.settings-page,.today-page,.board-page,.event-page-list,.saved-list,.memory-grid,.inbox-panel,.conversation-panel { animation:fade-in .14s ease both !important; }
+@keyframes fade-in { from { opacity:.88; } to { opacity:1; } }
+@media (max-width:800px) { .mobile-nav { height:58px !important; bottom:calc(8px + env(safe-area-inset-bottom)) !important; } .mobile-nav .nav-item { height:46px !important; } .workspace { height:calc(100dvh - 60px - 76px - env(safe-area-inset-bottom)) !important; } }
+.avatar-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:7px; }
+.avatar-remove { color:#9a625d; }
+
+@keyframes dock-enter-compact { from { opacity:0; transform:translate(-50%,5px); } to { opacity:1; transform:translate(-50%,0); } }
