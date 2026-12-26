@@ -1844,3 +1844,30 @@ html, body, #root {
 @media(prefers-reduced-motion:reduce) {
   :root[data-theme="midnight"] body::before { animation:none; }
 }
+
+
+/* Dark theme surfaces and identity details must stay dark, not inherit the light glass base. */
+:root[data-theme="midnight"] .profile-card,
+:root[data-theme="midnight"] .surface-card,
+:root[data-theme="midnight"] .identity-card {
+  background:linear-gradient(145deg,rgba(31,35,54,.96),rgba(25,34,48,.94)) !important;
+  border-color:rgba(184,190,235,.16) !important;
+  box-shadow:0 18px 48px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.06) !important;
+  color:#eeeefe;
+}
+:root[data-theme="midnight"] .profile-card b,
+:root[data-theme="midnight"] .identity-card-copy h3,
+:root[data-theme="midnight"] .session-row b { color:#f0efff; }
+:root[data-theme="midnight"] .profile-card span:not(.avatar),
+:root[data-theme="midnight"] .identity-card-copy p,
+:root[data-theme="midnight"] .identity-card-copy>small,
+:root[data-theme="midnight"] .session-row small { color:#aab1cc; }
+:root[data-theme="midnight"] .avatar-upload { color:#b8aaff; }
+:root[data-theme="midnight"] .profile-presence { color:#83d9c8; }
+:root[data-theme="midnight"] .session-icon { background:#29384a; color:#a9d8d0; }
+:root[data-theme="midnight"] .identity-qr { background:#fff; border-color:rgba(255,255,255,.18); }
+:root[data-theme="midnight"] .identity-qr-placeholder { background:#283247; color:#b8aaff; }
+:root[data-theme="midnight"] .settings-group h3 { color:#b9b3e8; }
+:root[data-theme="midnight"] .settings-page .eyebrow { color:#b0a7e5; }
+:root[data-theme="midnight"] .theme-choice { background:rgba(37,42,62,.96); color:#ecebff; }
+:root[data-theme="midnight"] .theme-choice--active { background:rgba(112,94,196,.28); }
