@@ -549,10 +549,11 @@ function App() {
         if(shouldNotify&&browserNotifications&&document.hidden&&"Notification"in window&&Notification.permission==="granted")new Notification(conversationName,{body:message.content||"Shared something with you."});
       }
     });
-    const refreshOn=["message:updated","reaction:updated","poll:updated","conversation:updated","conversation:removed","event:updated","space:updated","memory:updated","presence:update"];
+    const refreshOn=["message:updated","reaction:updated","poll:updated","conversation:updated","conversation:removed","conversation:read","event:updated","space:updated","memory:updated","presence:update"];
     refreshOn.forEach(event=>socket.on(event,(payload)=>{
       if(event==="presence:update") {
         setData(current=>({...current,
+          people:(current.people||[]).map(p=>p.id===payload.userId?{...p,online:payload.online}:p),
           contacts:current.contacts.map(p=>p.id===payload.userId?{...p,online:payload.online}:p),
           conversations:current.conversations.map(c=>({...c,members:c.members.map(m=>m.id===payload.userId?{...m,online:payload.online}:m)}))
         }));

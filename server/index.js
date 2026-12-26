@@ -843,7 +843,9 @@ const server = http.createServer(async (req,res) => {
           return json(res,201,{id:noticeId,isAnnouncement:announcement});
         }
         if(action==="read" && req.method==="POST") {
-          DB.prepare("INSERT INTO conversation_reads(conversation_id,user_id,last_read_at) VALUES(?,?,?) ON CONFLICT(conversation_id,user_id) DO UPDATE SET last_read_at=excluded.last_read_at").run(conversationId,user.id,now());
+          const lastReadAt=now();
+          DB.prepare("INSERT INTO conversation_reads(conversation_id,user_id,last_read_at) VALUES(?,?,?) ON CONFLICT(conversation_id,user_id) DO UPDATE SET last_read_at=excluded.last_read_at").run(conversationId,user.id,lastReadAt);
+          io.to("conversation:"+conversationId).emit("conversation:read",{conversationId,userId:user.id,lastReadAt});
           return json(res,200,{ok:true});
         }
         if(action==="settings" && req.method==="PATCH") {
@@ -1194,7 +1196,9 @@ io.use((socket,next) => {
   next();
 });
 function broadcastPresence(userId, online) {
-  const targets=DB.prepare("SELECT user_id FROM contacts WHERE contact_id=? UNION SELECT contact_id AS user_id FROM contacts WHERE user_id=?").all(userId,userId);
+  // The people directory is shared across all registered accounts, so presence
+  // must not depend on a separate contact relationship.
+  const targets=DB.prepare("SELECT id AS user_id FROM users WHERE id<>?").all(userId);
   for(const target of targets) io.to("user:"+target.user_id).emit("presence:update",{userId,online});
 }
 io.on("connection",(socket) => {
