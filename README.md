@@ -1,6 +1,6 @@
 # Morrow 0.4
 
-Morrow is a mobile-first messenger with a private, tailnet-hosted backend. The web client is built with React and Vite. The Android app packages the same client with Capacitor and runs as a native Android application.
+Morrow is a mobile-first messenger with a publicly reachable HTTPS endpoint with authenticated accounts. The web client is built with React and Vite. The Android app packages the same client with Capacitor and runs as a native Android application.
 
 ## Stack
 
@@ -28,9 +28,9 @@ npm run dev
 
 The Fedora deployment listens on port 5188 and is exposed through this private Tailscale HTTPS address:
 
-`https://fedora-1.tail0b4b1a.ts.net:8444/`
+`https://fedora-1.tail0b4b1a.ts.net/`
 
-The service is tailnet-only. It is not exposed through Tailscale Funnel or a public reverse proxy.
+The service is exposed publicly over HTTPS using Tailscale Funnel. Visitors do not need to join the tailnet or be on the same Wi-Fi. The Fedora host must remain powered on and connected to Tailscale.
 
 ## Android app
 
@@ -38,7 +38,7 @@ The Android application ID is `studio.littlehomemade.morrow`. The current debug 
 
 `https://fedora-1.tail0b4b1a.ts.net:8444`
 
-**The Android app requires access to the same private Tailscale network as the backend.** Install and connect Tailscale on the Android device before signing in. The APK contains the API hostname, not server credentials or database data.
+**The Android app connects to the public HTTPS Funnel URL and does not require Tailscale on the phone or the same Wi-Fi network. The APK contains the API hostname, not server credentials or database data.
 
 ### Build locally
 
@@ -137,7 +137,7 @@ Back up the entire `data/` directory together. Without `data/.message-key`, encr
 - The offline queue stores text messages only. Attachments are not queued while offline.
 - Automatic translation is not connected to a translation provider.
 - Recovery uses one-time codes, not email verification or email-based password reset.
-- The application is intended for a private tailnet. Before public deployment, add rate limiting, email verification, robust account recovery, stronger upload inspection, monitoring, audit logging, backups and an independently reviewed security model.
+- The application is intended for a private tailnet. Public deployment is protected by username/password sessions and basic in-memory login throttling. This is still a small self-hosted service, not a hardened production security product; keep backups private and avoid storing highly sensitive information.
 
 ## Main files
 
