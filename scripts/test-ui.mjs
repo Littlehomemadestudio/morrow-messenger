@@ -19,7 +19,7 @@ try {
   await page.locator(".app-shell").waitFor({ state: "visible", timeout: 20000 });
   console.log("PASS registration and authenticated app boot");
 
-  await page.getByRole("button", { name: "You" }).click();
+  await page.getByRole("button", { name: "You", exact: true }).click();
   await page.locator(".settings-page").waitFor({ state: "visible" });
   const dimensions = await page.locator(".settings-page").evaluate(el => ({ client: el.clientHeight, content: el.scrollHeight }));
   assert.ok(dimensions.content > dimensions.client, "settings must have an independently scrollable content region");
