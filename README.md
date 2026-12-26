@@ -26,17 +26,17 @@ For development:
 npm run dev
 ```
 
-The Fedora deployment listens on port 5188 and is exposed through this private Tailscale HTTPS address:
+The Fedora deployment listens on `127.0.0.1:5188` and is exposed through Tailscale Funnel at this public HTTPS address:
 
 `https://fedora-1.tail0b4b1a.ts.net/`
 
-The app is configured to use the Tailscale Funnel hostname for public HTTPS access. Funnel activation on the Fedora host is still pending; until it is enabled, off-tailnet phones cannot connect. Once active, visitors will not need Tailscale or the same Wi-Fi. The Fedora host must remain powered on and connected to Tailscale.
+Tailscale Funnel is active. Phones can connect over mobile data or another Wi-Fi network without installing Tailscale. The Fedora host must remain powered on and connected to Tailscale for the service to stay available.
 
 ## Android app
 
-The Android application ID is `studio.littlehomemade.morrow`. The current debug APK is built with this API origin:
+The Android application ID is `studio.littlehomemade.morrow`. The Android client is configured to use this public API origin:
 
-`https://fedora-1.tail0b4b1a.ts.net:8444`
+`https://fedora-1.tail0b4b1a.ts.net`
 
 **The Android app connects to the public HTTPS Funnel URL and does not require Tailscale on the phone or the same Wi-Fi network. The APK contains the API hostname, not server credentials or database data.
 
@@ -137,7 +137,7 @@ Back up the entire `data/` directory together. Without `data/.message-key`, encr
 - The offline queue stores text messages only. Attachments are not queued while offline.
 - Automatic translation is not connected to a translation provider.
 - Recovery uses one-time codes, not email verification or email-based password reset.
-- The application is intended for a private tailnet. Public deployment is protected by username/password sessions and basic in-memory login throttling. This is still a small self-hosted service, not a hardened production security product; keep backups private and avoid storing highly sensitive information.
+- The service is publicly reachable through Tailscale Funnel. Accounts use username/password sessions and basic in-memory login throttling. Registration is open to anyone who can reach the URL. This is a small self-hosted service, not a hardened production security product; keep backups private and avoid storing highly sensitive information.
 
 ## Main files
 
