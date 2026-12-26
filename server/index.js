@@ -11,10 +11,27 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const runtimeRequire = createRequire(path.join(ROOT, ".runtime", "entry.cjs"));
 const webPush = runtimeRequire("web-push");
 const QRCode = runtimeRequire("qrcode");
-const DATA = path.join(ROOT, "data");
+const DATA = process.env.MORROW_DATA_DIR ? path.resolve(process.env.MORROW_DATA_DIR) : path.join(ROOT, "data");
 const UPLOADS = path.join(DATA, "uploads");
 const DIST = path.join(ROOT, "dist");
-const nativeCorsOrigins = new Set(["https://localhost", "capacitor://localhost", "https://morrow-messenger-g3vx.zai-ai.site", ...(process.env.MORROW_ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)]);
+// WebRTC connectivity: public STUN by default; set MORROW_TURN_URL (+ optional
+// MORROW_TURN_USERNAME / MORROW_TURN_CREDENTIAL) to also provide a TURN relay.
+const iceServers = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun2.l.google.com:19302", "stun:stun3.l.google.com:19302", "stun:stun4.l.google.com:19302"] }];
+if (process.env.MORROW_TURN_URL) {
+  const turn = { urls: String(process.env.MORROW_TURN_URL).split(",").map(value => value.trim()).filter(Boolean) };
+  if (process.env.MORROW_TURN_USERNAME) turn.username = process.env.MORROW_TURN_USERNAME;
+  if (process.env.MORROW_TURN_CREDENTIAL) turn.credential = process.env.MORROW_TURN_CREDENTIAL;
+  iceServers.push(turn);
+}
+// CORS is open on purpose: the API answers any origin by echoing it back with
+// credentials enabled, so the hosted website, the Android shell, other devices
+// and third-party clients all reach Morrow without origin restrictions.
+function crossSiteOrigin(req) {
+  const origin = String(req?.headers?.origin || "");
+  if (!origin) return false;
+  try { return new URL(origin).host !== String(req?.headers?.host || ""); }
+  catch { return true; }
+}
 fs.mkdirSync(UPLOADS, { recursive: true, mode: 0o700 });
 const DB = new DatabaseSync(path.join(DATA, "morrow.sqlite"));
 DB.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
@@ -277,7 +294,7 @@ function setCookie(res, token, secure = false, crossSite = false) {
   res.setHeader("Set-Cookie", "morrow_session=" + encodeURIComponent(token) + "; Path=/; HttpOnly; SameSite=" + sameSite + "; Max-Age=2592000" + (secure ? "; Secure" : ""));
 }
 function clearCookie(res, req) {
-  const crossSite = nativeCorsOrigins.has(String(req?.headers?.origin || ""));
+  const crossSite = crossSiteOrigin(req);
   const secure = crossSite || req?.socket?.encrypted || String(req?.headers?.["x-forwarded-proto"] || "").split(",")[0].trim() === "https";
   res.setHeader("Set-Cookie", "morrow_session=; Path=/; HttpOnly; SameSite=" + (crossSite ? "None" : "Lax") + "; Max-Age=0" + (secure ? "; Secure" : ""));
 }
@@ -297,7 +314,7 @@ function createSession(user, res, req) {
   const agent = String(req?.headers?.["user-agent"] || "Unknown device").slice(0, 240);
   DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at,created_at,last_seen_at,user_agent) VALUES(?,?,?,?,?,?)")
     .run(hash(token), user.id, now() + 30 * 86400000, now(), now(), agent);
-  const crossSite = nativeCorsOrigins.has(String(req?.headers?.origin || ""));
+  const crossSite = crossSiteOrigin(req);
   const secure = crossSite || req?.socket?.encrypted || String(req?.headers?.["x-forwarded-proto"] || "").split(",")[0].trim() === "https";
   setCookie(res, token, Boolean(secure), crossSite);
 }
@@ -530,16 +547,16 @@ seedDemo();
 
 const server = http.createServer(async (req,res) => {
   const origin = String(req.headers.origin || "");
-  if (nativeCorsOrigins.has(origin)) {
+  if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
     res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
     res.setHeader("Access-Control-Max-Age", "86400");
     res.setHeader("Vary", "Origin");
   }
-  if (req.method === "OPTIONS" && nativeCorsOrigins.has(origin)) { res.writeHead(204); return res.end(); }
+  if (req.method === "OPTIONS" && origin) { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, "http://" + (req.headers.host || "localhost"));
   const pathname = url.pathname;
   try {
@@ -634,6 +651,9 @@ const server = http.createServer(async (req,res) => {
         return json(res,201,{code,expiresAt:expires});
       }
       if(pathname === "/api/bootstrap" && req.method === "GET") return json(res,200,bootstrap(user));
+      if(pathname === "/api/call/config" && req.method === "GET") {
+        return json(res,200,{ iceServers, turnConfigured: Boolean(process.env.MORROW_TURN_URL) });
+      }
       if(pathname==="/api/profile/qr" && req.method==="GET") {
         const origin=(req.headers["x-forwarded-proto"]||"https")+"://"+req.headers.host;
         const url=origin+"/p/"+encodeURIComponent(user.username);
@@ -1193,7 +1213,7 @@ const server = http.createServer(async (req,res) => {
   }
 });
 
-const io = new SocketServer(server, { serveClient:false, maxHttpBufferSize: 1e6, cors:{origin:[...nativeCorsOrigins],credentials:true,methods:["GET","POST"]} });
+const io = new SocketServer(server, { serveClient:false, maxHttpBufferSize: 1e6, cors:{origin:true,credentials:true,methods:["GET","POST"]} });
 io.use((socket,next) => {
   const cookies=Object.fromEntries((socket.handshake.headers.cookie||"").split(";").map((p)=>{const i=p.indexOf("=");return i<0?["",""]:[p.slice(0,i).trim(),decodeURIComponent(p.slice(i+1).trim())];}));
   const token=cookies.morrow_session;
@@ -1208,6 +1228,54 @@ function broadcastPresence(userId, online) {
   const targets=DB.prepare("SELECT id AS user_id FROM users WHERE id<>?").all(userId);
   for(const target of targets) io.to("user:"+target.user_id).emit("presence:update",{userId,online});
 }
+
+// ---- Voice and video calling (WebRTC signalling over Socket.IO) ----
+// 1:1 direct-conversation calls. Media flows peer-to-peer; this server only
+// relays offers, answers and ICE candidates, tracks call state, and writes a
+// small "call" message into the conversation when a call ends.
+const CALL_RING_TIMEOUT = 45000;   // unanswered calls end after 45 seconds
+const CALL_GRACE_MS = 20000;        // socket grace period before a dropped user ends an active call
+const activeCalls = new Map();      // callId -> call record
+const userCalls = new Map();        // userId -> callId (busy detection)
+function logCall(conversationId, senderId, info, quiet) {
+  const messageId = makeMessage({ conversationId, senderId, content: JSON.stringify(info), kind: "call" });
+  const message = getMessage(selectMessage.get(messageId), senderId);
+  io.to("conversation:"+conversationId).emit("message:new",{conversationId,message});
+  if (quiet) return;
+  for (const member of DB.prepare("SELECT user_id FROM members WHERE conversation_id=? AND user_id<>?").all(conversationId, senderId)) {
+    const settings = DB.prepare("SELECT muted,notifications FROM members WHERE conversation_id=? AND user_id=?").get(conversationId, member.user_id);
+    const conversationName = getConversationName(conversationId, member.user_id);
+    io.to("user:"+member.user_id).emit("notification:new",{conversationId,conversationName,message});
+    if (!settings?.muted && settings?.notifications!==0)
+      pushToUser(member.user_id,{ title: conversationName, body: info.status==="missed" ? "Missed " + (info.type==="video"?"video":"voice") + " call" : "Call ended · " + Math.floor(info.duration/60) + ":" + String(info.duration%60).padStart(2,"0"), url:"/", tag:"call-"+messageId });
+  }
+}
+function finishCall(call, status, endedBy) {
+  if (call.closed) return;
+  call.closed = true;
+  activeCalls.delete(call.id);
+  if (userCalls.get(call.callerId)===call.id) userCalls.delete(call.callerId);
+  if (userCalls.get(call.calleeId)===call.id) userCalls.delete(call.calleeId);
+  const duration = call.answeredAt ? Math.max(1, Math.round((now()-call.answeredAt)/1000)) : 0;
+  logCall(call.conversationId, endedBy || call.callerId, { type: call.video ? "video" : "voice", status, duration }, status==="answered");
+}
+function callEndedFor(call, userId) { return userId===call.callerId ? call.calleeId : call.callerId; }
+setInterval(() => {
+  try {
+    const current = now();
+    for (const call of [...activeCalls.values()]) {
+      if (call.state==="ringing" && current-call.createdAt>CALL_RING_TIMEOUT+10000) {
+        finishCall(call,"missed",call.callerId);
+        io.to("user:"+call.callerId).emit("call:expired",{callId:call.id});
+        io.to("user:"+call.calleeId).emit("call:canceled",{callId:call.id});
+      } else if (call.answeredAt && current-call.answeredAt>6*3600000) {
+        finishCall(call,"answered",call.callerId);
+        io.to("user:"+call.callerId).emit("call:ended",{callId:call.id,reason:"expired"});
+        io.to("user:"+call.calleeId).emit("call:ended",{callId:call.id,reason:"expired"});
+      }
+    }
+  } catch (error) { console.error("[morrow callsweep]",error); }
+}, 10000).unref();
 io.on("connection",(socket) => {
   const user=socket.data.user;
   const count=(onlineCounts.get(user.id)||0)+1;
@@ -1227,6 +1295,102 @@ io.on("connection",(socket) => {
     },1700);
     typingTimers.set(key,timer);
   });
+  // ---- call signalling ----
+  socket.on("call:offer",(payload,ack)=>{
+    const respond=typeof ack==="function"?ack:()=>{};
+    try {
+      if(!payload || typeof payload!=="object" || !payload.sdp || typeof payload.sdp!=="object") throw new Error("That call request was not valid.");
+      const callId=String(payload.callId||"")||id();
+      const conversationId=String(payload.conversationId||"");
+      const calleeId=String(payload.calleeId||"");
+      const video=Boolean(payload.video);
+      const conversation=DB.prepare("SELECT * FROM conversations WHERE id=?").get(conversationId);
+      if(!conversation || conversation.type!=="direct" || !isMember(conversationId,user.id) || !isMember(conversationId,calleeId) || calleeId===user.id)
+        throw new Error("Calls are available in direct conversations with both people as members.");
+      const myCallId=userCalls.get(user.id);
+      if(myCallId && activeCalls.has(myCallId)) return respond({ok:false,error:"You are already on a call."});
+      if((onlineCounts.get(calleeId)||0)===0) {
+        const callee=selectUser.get(calleeId);
+        return respond({ok:false,error:(callee?callee.name:"They")+" is not online right now."});
+      }
+      const theirCallId=userCalls.get(calleeId);
+      if(theirCallId && activeCalls.has(theirCallId)) {
+        io.to("user:"+user.id).emit("call:busy",{callId:theirCallId,from:calleeId});
+        return respond({ok:false,error:"They are on another call right now."});
+      }
+      const call={ id:callId, conversationId, callerId:user.id, calleeId, video, state:"ringing", createdAt:now(), answeredAt:null, closed:false };
+      activeCalls.set(callId,call);
+      userCalls.set(user.id,callId);
+      userCalls.set(calleeId,callId);
+      io.to("user:"+calleeId).emit("call:incoming",{
+        callId, conversationId, video, createdAt:call.createdAt,
+        caller:safeUser(user), conversationName:getConversationName(conversationId,calleeId),
+        offer:payload.sdp
+      });
+      respond({ok:true,callId});
+    } catch(error) { respond({ok:false,error:error.message}); }
+  });
+  socket.on("call:answer",(payload,ack)=>{
+    const respond=typeof ack==="function"?ack:()=>{};
+    try {
+      if(!payload || typeof payload!=="object" || !payload.sdp || typeof payload.sdp!=="object") throw new Error("That answer was not valid.");
+      const call=activeCalls.get(String(payload.callId||""));
+      if(!call || call.calleeId!==user.id) throw new Error("This call is no longer available.");
+      if(call.state!=="ringing") throw new Error("This call was already handled.");
+      call.state="active";
+      call.answeredAt=now();
+      io.to("user:"+call.callerId).emit("call:answered",{callId:call.id,sdp:payload.sdp});
+      socket.to("user:"+call.calleeId).emit("call:taken",{callId:call.id});
+      respond({ok:true});
+    } catch(error) { respond({ok:false,error:error.message}); }
+  });
+  socket.on("call:decline",(payload)=>{
+    const call=activeCalls.get(String(payload?.callId||""));
+    if(!call || call.calleeId!==user.id) return;
+    const reason=String(payload?.reason||"user");
+    finishCall(call, reason==="busy"?"busy":reason==="error"?"missed":"declined", user.id);
+    io.to("user:"+call.callerId).emit("call:declined",{callId:call.id,reason});
+    socket.to("user:"+call.calleeId).emit("call:taken",{callId:call.id});
+  });
+  socket.on("call:cancel",(payload)=>{
+    const call=activeCalls.get(String(payload?.callId||""));
+    if(!call || call.callerId!==user.id) return;
+    finishCall(call,"missed",user.id);
+    io.to("user:"+call.calleeId).emit("call:canceled",{callId:call.id});
+    socket.to("user:"+call.callerId).emit("call:taken",{callId:call.id});
+  });
+  socket.on("call:hangup",(payload)=>{
+    const call=activeCalls.get(String(payload?.callId||""));
+    if(!call || (call.callerId!==user.id && call.calleeId!==user.id)) return;
+    const other=callEndedFor(call,user.id);
+    if(call.state!=="active" && user.id===call.callerId) {
+      finishCall(call,"missed",user.id);
+      io.to("user:"+other).emit("call:canceled",{callId:call.id});
+      socket.to("user:"+user.id).emit("call:taken",{callId:call.id});
+    } else {
+      finishCall(call, call.answeredAt?"answered":"declined", user.id);
+      io.to("user:"+other).emit("call:ended",{callId:call.id,reason:"hangup"});
+      socket.to("user:"+user.id).emit("call:taken",{callId:call.id});
+    }
+  });
+  socket.on("call:ice",(payload)=>{
+    if(!payload || typeof payload!=="object" || !payload.candidate || typeof payload.candidate!=="object") return;
+    const call=activeCalls.get(String(payload.callId||""));
+    if(!call || (call.callerId!==user.id && call.calleeId!==user.id)) return;
+    io.to("user:"+callEndedFor(call,user.id)).emit("call:ice",{callId:call.id,candidate:payload.candidate});
+  });
+  socket.on("call:renegotiate",(payload)=>{
+    if(!payload || typeof payload!=="object" || !payload.sdp || typeof payload.sdp!=="object") return;
+    const call=activeCalls.get(String(payload.callId||""));
+    if(!call || (call.callerId!==user.id && call.calleeId!==user.id) || call.state!=="active") return;
+    io.to("user:"+callEndedFor(call,user.id)).emit("call:renegotiate",{callId:call.id,sdp:payload.sdp});
+  });
+  socket.on("call:renegotiate-answer",(payload)=>{
+    if(!payload || typeof payload!=="object" || !payload.sdp || typeof payload.sdp!=="object") return;
+    const call=activeCalls.get(String(payload.callId||""));
+    if(!call || (call.callerId!==user.id && call.calleeId!==user.id) || call.state!=="active") return;
+    io.to("user:"+callEndedFor(call,user.id)).emit("call:renegotiate-answer",{callId:call.id,sdp:payload.sdp});
+  });
   socket.on("disconnect",()=>{
     for(const [key,timer] of typingTimers) {
       if(key.startsWith(socket.id+":")) {
@@ -1238,7 +1402,29 @@ io.on("connection",(socket) => {
     }
     const next=Math.max(0,(onlineCounts.get(user.id)||1)-1);
     if(next) onlineCounts.set(user.id,next);
-    else {onlineCounts.delete(user.id);broadcastPresence(user.id,false);}
+    else {
+      onlineCounts.delete(user.id);
+      broadcastPresence(user.id,false);
+      // Calls survive brief reconnects (signalling only; media keeps flowing).
+      // If the user stays offline past the grace period, close their call and
+      // let the other side know.
+      setTimeout(()=>{
+        try {
+          if((onlineCounts.get(user.id)||0)>0) return;
+          const callId=userCalls.get(user.id);
+          const call=callId?activeCalls.get(callId):null;
+          if(!call) return;
+          const other=callEndedFor(call,user.id);
+          if(call.state!=="active") {
+            finishCall(call,"missed",call.callerId);
+            io.to("user:"+other).emit(user.id===call.callerId?"call:canceled":"call:ended",{callId:call.id,reason:"unavailable"});
+          } else {
+            finishCall(call,"answered",user.id);
+            io.to("user:"+other).emit("call:ended",{callId:call.id,reason:"unavailable"});
+          }
+        } catch(error) { console.error("[morrow calldisconnect]",error); }
+      },CALL_GRACE_MS);
+    }
   });
 });
 setInterval(() => {
