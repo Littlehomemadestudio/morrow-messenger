@@ -1,0 +1,126 @@
+/* ---- Voice and video calling ---- */
+.call-overlay {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(120,150,129,.32), transparent 62%),
+    linear-gradient(160deg, rgba(38,50,42,.96), rgba(24,33,28,.97));
+  color: #f2f6f0;
+  animation: fade-in .18s ease both;
+  padding: calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.call-stage {
+  position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; text-align: center; max-width: 420px; width: 100%;
+}
+/* Gradient scrims keep the name, status and controls readable on top of the
+   fullscreen remote video instead of letting raw camera pixels sit behind them. */
+.call-scrim { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; }
+.call-scrim--top { top: 0; height: 180px; background: linear-gradient(to bottom, rgba(7,11,9,.78), rgba(7,11,9,.35) 55%, rgba(7,11,9,0)); }
+.call-scrim--bottom { bottom: 0; height: 220px; background: linear-gradient(to top, rgba(7,11,9,.82), rgba(7,11,9,.38) 55%, rgba(7,11,9,0)); }
+.call-topbar {
+  position: absolute; z-index: 3; top: calc(16px + env(safe-area-inset-top)); left: 20px; right: 20px;
+  display: flex; align-items: center; gap: 13px; text-align: left; min-width: 0;
+}
+.call-topbar .call-avatar { width: 46px; height: 46px; border-radius: 16px; font-size: 14px; box-shadow: 0 8px 22px rgba(0,0,0,.4); }
+.call-topbar-copy { display: grid; gap: 2px; min-width: 0; }
+.call-topbar-copy b {
+  font: 700 17px "Manrope", sans-serif; letter-spacing: -.3px; color: #fff;
+  text-shadow: 0 1px 10px rgba(0,0,0,.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.call-topbar-copy span { font-size: 11.5px; letter-spacing: .3px; color: rgba(240,247,241,.92); text-shadow: 0 1px 8px rgba(0,0,0,.45); }
+.call-dock {
+  position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom));
+  display: flex; justify-content: center; pointer-events: none;
+}
+.call-controls--dock {
+  pointer-events: auto; margin-top: 0; gap: 16px; padding: 11px 18px; border-radius: 27px;
+  background: rgba(13,20,15,.6); border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 16px 42px rgba(0,0,0,.42);
+  -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+}
+.call-avatar {
+  width: 96px; height: 96px; flex: 0 0 auto; border-radius: 32px; position: relative;
+  display: inline-grid; place-items: center; font-size: 30px; font-weight: 700;
+  letter-spacing: -1px; box-shadow: 0 18px 44px rgba(0,0,0,.35);
+  border: 1px solid rgba(255,255,255,.16);
+}
+.call-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.call-ring-wave { position: absolute; inset: 0; pointer-events: none; }
+.call-ring-wave i {
+  position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px;
+  border-radius: 40px; border: 1px solid rgba(180,214,186,.55); animation: call-ring 1.9s ease-out infinite;
+}
+.call-ring-wave i:last-child { animation-delay: .95s; }
+@keyframes call-ring {
+  from { transform: scale(.9); opacity: .8; }
+  to { transform: scale(1.75); opacity: 0; }
+}
+.call-peer-name { font: 700 22px "Manrope", sans-serif; letter-spacing: -.4px; color: #fff; }
+.call-status-line { color: rgba(238,246,239,.82); font-size: 12px; letter-spacing: .4px; }
+.call-live-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 16px; }
+.call-live-bars i { width: 3px; border-radius: 2px; background: #9dc0a4; animation: call-bar 1.1s ease-in-out infinite; }
+.call-live-bars i:nth-child(1) { height: 7px; animation-delay: 0s; }
+.call-live-bars i:nth-child(2) { height: 14px; animation-delay: .18s; }
+.call-live-bars i:nth-child(3) { height: 9px; animation-delay: .36s; }
+@keyframes call-bar { 0%, 100% { transform: scaleY(.55); } 50% { transform: scaleY(1); } }
+.call-controls { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.call-control {
+  width: 54px; height: 54px; border-radius: 20px; border: 1px solid rgba(255,255,255,.14);
+  display: grid; place-items: center; background: rgba(255,255,255,.1); color: #eef4ee;
+  transition: transform .16s ease, background .16s ease;
+}
+.call-control:hover { transform: translateY(-2px); background: rgba(255,255,255,.17); }
+.call-control--decline { background: #c4534a; border-color: transparent; }
+.call-control--decline:hover { background: #b2433a; }
+.call-control--answer { background: #5e9168; border-color: transparent; }
+.call-control--answer:hover { background: #4d7f59; }
+.call-control--active { background: rgba(255,255,255,.3); color: #10231a; }
+.call-control--close { width: 44px; height: 44px; }
+.call-ended-duration { color: rgba(238,246,239,.72); font-size: 12px; }
+.call-video-remote {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  background: #131c17; z-index: 1;
+}
+.call-video-local {
+  position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top)); z-index: 3;
+  width: 108px; height: 150px; border-radius: 18px; object-fit: cover;
+  border: 1px solid rgba(255,255,255,.2); background: #17211b;
+  box-shadow: 0 12px 30px rgba(0,0,0,.4);
+}
+.call-video-local--off { opacity: .35; filter: grayscale(.4); }
+.call-log-row { display: flex; justify-content: center; width: 100%; padding: 3px 0; }
+.call-log-pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 999px; background: #fff;
+  color: #6d7a6f; font-size: 11px; font-weight: 600;
+  box-shadow: 0 4px 14px rgba(49,62,52,.06);
+}
+.call-log-pill time { color: #a2aba1; font-weight: 500; }
+.call-log-icon { display: grid; place-items: center; color: var(--sage); }
+.message-row--me .call-log-pill { background: #eef4ee; border-color: #dbe7dc; }
+@media (prefers-reduced-motion: reduce) {
+  .call-ring-wave i { animation: none; opacity: 0; }
+  .call-live-bars i { animation: none; }
+  .call-overlay { animation: none; }
+}
+
+/* ---- Clearance for the published-site badge ----
+   The ZCode/Z.ai published site pins a small "Made with Z.ai" badge in the
+   bottom-right corner at z-index above everything. These rules activate only
+   when that badge is actually present (see main.jsx), lifting the navigation
+   dock, composer, toasts and call controls so nothing is covered. */
+.z-badge-clearance .mobile-nav { bottom: calc(64px + env(safe-area-inset-bottom)) !important; }
+.z-badge-clearance .toast { bottom: 72px; }
+.z-badge-clearance .call-dock { bottom: calc(66px + env(safe-area-inset-bottom)); }
+.z-badge-clearance .workspace { padding-bottom: 158px; }
+@media (min-width: 801px) {
+  .z-badge-clearance .mobile-nav { bottom: 66px; }
+}
+@media (max-width: 800px) {
+  .z-badge-clearance .workspace { height: calc(100dvh - 60px - 132px - env(safe-area-inset-bottom)) !important; padding-bottom: 0 !important; }
+  .z-badge-clearance .inbox-panel { padding-bottom: calc(150px + env(safe-area-inset-bottom)) !important; }
+  .z-badge-clearance .page-scroll,
+  .z-badge-clearance .settings-page { padding-bottom: calc(164px + env(safe-area-inset-bottom)) !important; }
+  .z-badge-clearance .conversation-host--open .conversation-panel { padding-bottom: calc(env(safe-area-inset-bottom) + 58px) !important; }
+}

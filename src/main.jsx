@@ -7,6 +7,7 @@ import "@fontsource/dm-sans/700.css";
 import "@fontsource/manrope/600.css";
 import "@fontsource/manrope/700.css";
 import "./styles.css";
+import "./call-screen.css";
 import App from "./App.jsx";
 import CallPreview from "./CallPreview.jsx";
 
@@ -15,7 +16,7 @@ import CallPreview from "./CallPreview.jsx";
 // bottom-anchored surface (navigation dock, composer, toasts, call controls)
 // so nothing ends up hidden underneath it. Self-hosted installs and the
 // Android shell never get the badge, so they keep their original spacing.
-// See the .z-badge-clearance rules at the end of styles.css.
+// See the .z-badge-clearance rules at the end of call-screen.css.
 (function watchSiteBadge() {
   const root = document.documentElement;
   const apply = () => root.classList.toggle(
