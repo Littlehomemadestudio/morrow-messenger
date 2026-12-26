@@ -14,7 +14,7 @@ const QRCode = runtimeRequire("qrcode");
 const DATA = path.join(ROOT, "data");
 const UPLOADS = path.join(DATA, "uploads");
 const DIST = path.join(ROOT, "dist");
-const nativeCorsOrigins = new Set(["https://localhost", "capacitor://localhost", ...(process.env.MORROW_ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)]);
+const nativeCorsOrigins = new Set(["https://localhost", "capacitor://localhost", "https://morrow-messenger-g3vx.zai-ai.site", ...(process.env.MORROW_ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)]);
 fs.mkdirSync(UPLOADS, { recursive: true, mode: 0o700 });
 const DB = new DatabaseSync(path.join(DATA, "morrow.sqlite"));
 DB.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
