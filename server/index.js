@@ -205,6 +205,23 @@ const now = () => Date.now();
 const id = () => crypto.randomUUID();
 const onlineCounts = new Map();
 const typingTimers = new Map();
+const authAttempts = new Map();
+function allowAuthAttempt(req,res,key,limit) {
+  const forwarded=String(req.headers["x-forwarded-for"]||"").split(",")[0].trim();
+  const address=forwarded || req.socket.remoteAddress || "unknown";
+  const bucket=address+":"+key;
+  const current=now();
+  let entry=authAttempts.get(bucket);
+  if(!entry || current-entry.startedAt>15*60*1000) entry={startedAt:current,count:0};
+  entry.count++;
+  authAttempts.set(bucket,entry);
+  if(authAttempts.size>5000) for(const [k,v] of authAttempts) if(current-v.startedAt>15*60*1000) authAttempts.delete(k);
+  if(entry.count>limit) {
+    json(res,429,{error:"Too many attempts. Please wait 15 minutes and try again."},{ "Retry-After":"900" });
+    return false;
+  }
+  return true;
+}
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
 const safeUser = (u) => u && ({ id: u.id, username: u.username, email: u.email, name: u.name, status: u.status, bio: u.bio, isAdmin: Boolean(u.is_admin), avatarUrl: u.avatar_id ? "/api/avatars/" + u.id : null });
 const selectUser = DB.prepare("SELECT * FROM users WHERE id = ?");
@@ -547,19 +564,18 @@ const server = http.createServer(async (req,res) => {
       }
       if (pathname === "/api/auth/register" && req.method === "POST") {
         const body=await readBody(req, 32*1024);
-        const username=String(body.username||"").trim().toLowerCase().replace(/^@/,"");
-        const email=String(body.email||"").trim().toLowerCase();
-        const name=String(body.name||"").trim();
+        const username=String(body.name||"").trim().toLowerCase().replace(/^@/,"");
+        const name=username;
         const password=String(body.password||"");
-        if(!/^[a-z0-9_]{3,24}$/.test(username)) return json(res,400,{error:"Choose a username with 3–24 letters, numbers, or underscores."});
-        if(!/^\S+@\S+\.\S+$/.test(email)) return json(res,400,{error:"Enter a valid email address."});
-        if(name.length<2 || name.length>40) return json(res,400,{error:"Your name should be between 2 and 40 characters."});
+        if(!/^[a-z0-9_]{3,24}$/.test(username)) return json(res,400,{error:"Choose a name with 3–24 letters, numbers, or underscores."});
         if(password.length<8 || password.length>128) return json(res,400,{error:"Use a password with at least 8 characters."});
+        if(!allowAuthAttempt(req,res,"register:"+username,5)) return;
+        const email=username+"@accounts.morrow.invalid";
         const salt=crypto.randomBytes(16).toString("hex"), userId=id();
         try {
           DB.prepare("INSERT INTO users(id,username,email,name,salt,password_hash,created_at) VALUES(?,?,?,?,?,?,?)")
             .run(userId,username,email,name,salt,crypto.scryptSync(password,salt,64).toString("hex"),now());
-        } catch { return json(res,409,{error:"That email or username is already in use."}); }
+        } catch { return json(res,409,{error:"That name is already in use. Choose another one."}); }
         if (DB.prepare("SELECT COUNT(*) AS n FROM users WHERE is_admin=1").get().n === 0) DB.prepare("UPDATE users SET is_admin=1 WHERE id=?").run(userId);
         const user=selectUser.get(userId); createSession(user,res,req);
         return json(res,201,{user:safeUser(user)});
@@ -568,9 +584,10 @@ const server = http.createServer(async (req,res) => {
         const body=await readBody(req, 32*1024);
         const identity=String(body.identity||"").trim().toLowerCase().replace(/^@/,"");
         const password=String(body.password||"");
-        const user=DB.prepare("SELECT * FROM users WHERE email=? COLLATE NOCASE OR username=? COLLATE NOCASE").get(identity,identity);
+        if(!allowAuthAttempt(req,res,"login:"+identity,10)) return;
+        const user=DB.prepare("SELECT * FROM users WHERE username=? COLLATE NOCASE").get(identity);
         if(password.length>128 || !user || !crypto.timingSafeEqual(Buffer.from(crypto.scryptSync(password.slice(0,128),user?.salt||"morrow-invalid-salt",64).toString("hex")),Buffer.from(user?.password_hash||"0".repeat(128))))
-          return json(res,401,{error:"That sign-in did not match. Check your details and try again."});
+          return json(res,401,{error:"That name or password did not match. Check your details and try again."});
         createSession(user,res,req);
         return json(res,200,{user:safeUser(user)});
       }
@@ -1227,6 +1244,6 @@ setInterval(() => {
   catch(error) { console.error("[morrow cleanup]",error); }
 },60000).unref();
 
-const HOST=process.env.MORROW_HOST||"100.82.114.28";
+const HOST=process.env.MORROW_HOST||"127.0.0.1";
 const PORT=Number(process.env.PORT||5188);
 server.listen(PORT,HOST,()=>console.log("Morrow server listening at http://"+HOST+":"+PORT));
