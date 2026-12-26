@@ -30,6 +30,8 @@ try {
 
   for (const theme of ["prism", "meadow", "midnight"]) {
     await page.locator(`[data-theme-choice="${theme}"]`).last().click();
+    await page.waitForFunction((id) => document.documentElement.dataset.theme === id && [...document.querySelectorAll(`[data-theme-choice="${id}"]`)].some(node => node.getAttribute("aria-pressed") === "true"), theme);
+    await page.waitForTimeout(250);
     assert.equal(await page.locator("html").getAttribute("data-theme"), theme, `theme ${theme} should apply`);
     await page.screenshot({ path: `test-results/settings-${theme}.png`, fullPage: false });
     assert.equal(await page.evaluate(() => localStorage.getItem("morrow-theme")), theme, `theme ${theme} should persist`);
