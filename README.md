@@ -28,7 +28,7 @@ npm run dev
 
 The hosted Morrow instance runs at this public HTTPS address:
 
-`https://morrow-messenger-g3vx.zai-ai.site/`
+`https://morrow-messenger-ha8z.zai-ai.site/`
 
 It is served from the packaged Morrow server (Node HTTP API, SQLite, Socket.IO). Set `MORROW_DATA_DIR` to keep the SQLite database, uploads and keys on a persistent volume; otherwise data lives in `data/` next to the server. Self-hosting on another machine works the same way: build the client, run `npm run server` behind any HTTPS endpoint.
 
@@ -67,7 +67,7 @@ A second, dependency-free APK shell lives in `webview-apk/`. It is a standalone 
 
 ### GitHub Actions
 
-Every push to `main` and every manual workflow dispatch runs `.github/workflows/android.yml`.
+Every push to `main` or the UI-redesign branch pattern, every pull request targeting `main`, and every manual workflow dispatch runs `.github/workflows/android.yml`. The pipeline builds the APK, runs Android emulator smoke checks, and runs a separate Playwright browser suite against an isolated API database. The browser suite verifies registration, settings scrolling, theme persistence, distinct sender/receiver bubble styling, responsive widths, primary navigation, and browser runtime errors. Publishing the reader and Android update feed remains restricted to `main` and requires all test jobs to pass.
 
 The workflow:
 1. Builds the React client and syncs Capacitor.
