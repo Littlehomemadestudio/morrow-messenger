@@ -1,0 +1,145 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Morrow APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build web application
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: https://fedora-1.tail0b4b1a.ts.net:8444
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Verify APK package metadata
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | tee /tmp/morrow-badging.txt
+          grep -q "package: name='studio.littlehomemade.morrow'" /tmp/morrow-badging.txt
+          grep -q "application-label:'Morrow'" /tmp/morrow-badging.txt
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: morrow-0.4.0-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  ui-smoke:
+    name: Android layout and launch smoke test
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install screenshot validation dependency
+        run: python -m pip install --disable-pip-version-check pillow
+
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: morrow-0.4.0-debug-apk
+          path: artifacts
+
+      - name: Launch on Android emulator at phone dimensions
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            mkdir -p screenshots
+            adb install -r artifacts/app-debug.apk
+            adb shell wm density 160
+            adb shell wm size 360x800
+            adb shell am force-stop studio.littlehomemade.morrow
+            adb shell am start -n studio.littlehomemade.morrow/.MainActivity
+            sleep 18
+            adb shell pidof studio.littlehomemade.morrow
+            for dimension in 360x800 320x720 390x844; do
+              adb shell wm size "$dimension"
+              sleep 3
+              adb exec-out screencap -p > "screenshots/${dimension}.png"
+              adb shell pidof studio.littlehomemade.morrow
+            done
+            adb shell uiautomator dump /sdcard/morrow-window.xml
+            adb pull /sdcard/morrow-window.xml screenshots/window.xml
+            python3 - <<'PY'
+            from pathlib import Path
+            from PIL import Image
+            import xml.etree.ElementTree as ET
+
+            expected = {"360x800": (360, 800), "320x720": (320, 720), "390x844": (390, 844)}
+            for name, dimensions in expected.items():
+                path = Path("screenshots") / f"{name}.png"
+                image = Image.open(path).convert("RGB")
+                assert image.size == dimensions, f"{name}: got {image.size}, expected {dimensions}"
+                colors = len(image.getcolors(maxcolors=1_000_000) or [])
+                assert colors > 100, f"{name}: screenshot appears blank ({colors} colors)"
+                print(f"PASS {name}: {image.width}x{image.height}, {colors} distinct colors")
+            tree = ET.parse("screenshots/window.xml")
+            labels = " ".join(node.attrib.get("text", "") for node in tree.iter())
+            print("Visible Android accessibility labels:", labels[:700])
+            PY
+
+      - name: Upload emulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: morrow-0.4.0-emulator-screenshots
+          path: screenshots/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Morrow Messenger",
+  "short_name": "Morrow",
+  "description": "A calmer place for everyday conversations.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f7f2",
+  "theme_color": "#f7f7f2",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/morrow-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
