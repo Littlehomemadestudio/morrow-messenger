@@ -60,6 +60,19 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: morrow-debug-keystore-v1
+
+      - name: Create stable debug signing key when missing
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Assemble debug APK
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace -PMORROW_VERSION_CODE=${{ github.run_number }} -PMORROW_VERSION_NAME=0.4.0-build.${{ github.run_number }} assembleDebug
@@ -111,7 +124,7 @@ jobs:
       - name: Download APK
         uses: actions/download-artifact@v4
         with:
-          name: morrow-0.4.0-debug-apk
+          name: morrow-apk
           path: artifacts
 
       - name: Launch on Android emulator at phone dimensions
@@ -171,7 +184,7 @@ jobs:
 
   publish-reader-and-update-feed:
     name: Publish Morrow reader and Android update feed
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: [build, ui-smoke]
     runs-on: ubuntu-latest
     permissions:
