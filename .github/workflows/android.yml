@@ -51,7 +51,7 @@ jobs:
       - name: Build web application
         run: npm run build
         env:
-          VITE_API_BASE_URL: https://fedora-1.tail0b4b1a.ts.net:8444
+          VITE_API_BASE_URL: https://fedora-1.tail0b4b1a.ts.net
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
