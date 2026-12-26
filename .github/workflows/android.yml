@@ -136,6 +136,8 @@ jobs:
           done
           cat "$RUNNER_TEMP/morrow-vite.log"
           exit 1
+      - name: Run API and call-signalling end-to-end tests
+        run: TEST_BASE=http://127.0.0.1:5189 node scripts/test-calls.mjs
       - name: Run browser UX tests
         run: node scripts/test-ui.mjs
       - name: Upload browser diagnostics and screenshots
