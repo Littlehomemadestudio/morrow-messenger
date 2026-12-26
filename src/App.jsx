@@ -22,6 +22,9 @@ import { API_BASE_URL, apiUrl, resolveApiPayload } from "./network.js";
 
 const EMOJIS = ["❤️", "😂", "✨", "👍", "🥹", "🎉", "☀️", "🤔"];
 const EMPTY_DATA = { conversations: [], contacts: [], saved: [], events: [], tasks: [], memories: [], scheduled: [], reminders: [], dailyNotes: [], sessions: [] };
+const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 2);
+const APP_VERSION_NAME = import.meta.env.VITE_APP_VERSION_NAME || "0.4.0";
+const UPDATE_MANIFEST_URL = "https://littlehomemadestudio.github.io/morrow-messenger/update.json";
 
 async function api(url, options = {}) {
   const headers = { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
@@ -452,13 +455,15 @@ function SettingsPage({ user, onSaveProfile, onLogout, browserNotifications, set
       {user.isAdmin && <div className="setting-static"><ShieldCheck size={18}/><div><b>Server backup</b><span>Save a consistent SQLite snapshot in the local backups folder.</span></div><button className="secondary-button mini-action" onClick={onBackup}>Create</button></div>}
       <div className="setting-static"><ArrowDownToLine size={18}/><div><b>Install Morrow</b><span>{canInstall?"Add Morrow to your home screen or app launcher.":"Use your browser menu to install or add Morrow to your home screen."}</span></div><button className="secondary-button mini-action" onClick={onInstall}>{canInstall?"Install":"How to"}</button></div>
     </div></section>
-    <section className="settings-group"><h3>About this space</h3><div className="surface-card settings-surface"><div className="setting-static"><Leaf size={18}/><div><b>Morrow</b><span>Everyday conversations, with a personal touch.</span></div><span className="setting-status">0.3</span></div><div className="setting-static"><LockKeyhole size={18}/><div><b>Message storage</b><span>Message text is encrypted at rest on this server. This is not end-to-end encryption.</span></div></div></div></section>
+    <section className="settings-group"><h3>About this space</h3><div className="surface-card settings-surface"><div className="setting-static"><Leaf size={18}/><div><b>Morrow</b><span>Everyday conversations, with a personal touch.</span></div><span className="setting-status">{APP_VERSION_NAME}</span></div><div className="setting-static"><LockKeyhole size={18}/><div><b>Message storage</b><span>Message text is encrypted at rest on this server. This is not end-to-end encryption.</span></div></div></div></section>
     <button className="logout-button" onClick={onLogout}><LogOut size={17}/> Sign out</button>
   </div>;
 }
 
 function App() {
   const [user,setUser]=useState(null);
+  const [releaseInfo,setReleaseInfo]=useState(null);
+  const [serviceHealth,setServiceHealth]=useState("checking");
   const [data,setData]=useState(EMPTY_DATA);
   const [loading,setLoading]=useState(true);
   const [view,setView]=useState("chats");
@@ -497,6 +502,40 @@ function App() {
   const refresh=useCallback(async()=>{const [result,sessionResult]=await Promise.all([api("/api/bootstrap"),api("/api/sessions")]);result.sessions=sessionResult.sessions||[];setData(result);return result;},[]);
   const active=useMemo(()=>data.conversations.find(c=>c.id===activeId)||null,[data.conversations,activeId]);
   const unreadTotal=data.conversations.reduce((n,c)=>n+(c.unread||0),0);
+
+  useEffect(()=>{
+    let alive=true;
+    async function checkRelease(){
+      try {
+        const response=await fetch(UPDATE_MANIFEST_URL,{cache:"no-store",signal:AbortSignal.timeout(7000)});
+        if(!response.ok)throw new Error("Update manifest unavailable");
+        const manifest=await response.json();
+        const latestCode=Number(manifest.versionCode||0);
+        const minimumCode=Number(manifest.minimumSupportedVersionCode||0);
+        if(alive)setReleaseInfo({
+          available:latestCode>APP_VERSION_CODE,
+          required:APP_VERSION_CODE<minimumCode,
+          versionCode:latestCode,
+          versionName:String(manifest.versionName||""),
+          apkUrl:String(manifest.apkUrl||""),
+          status:manifest.status==="degraded"?"degraded":"operational",
+          message:String(manifest.message||"")
+        });
+      } catch {}
+    }
+    async function checkService(){
+      try {
+        const response=await fetch(apiUrl("/health"),{cache:"no-store",signal:AbortSignal.timeout(7000)});
+        if(!response.ok)throw new Error("Service health check failed");
+        const result=await response.json();
+        if(alive)setServiceHealth(result.ok?"healthy":"degraded");
+      } catch { if(alive)setServiceHealth("degraded"); }
+    }
+    const check=()=>{checkRelease();checkService();};
+    check();
+    const timer=setInterval(check,120000);
+    return()=>{alive=false;clearInterval(timer);};
+  },[]);
 
   useEffect(()=>{
     const updateNetwork=()=>setIsOnline(navigator.onLine);
@@ -704,6 +743,13 @@ function App() {
   </>;
 
   return <div className={"app-shell"+(mobileChatOpen?" app-shell--chat-open":"")}>
+    {(serviceHealth==="degraded"||releaseInfo?.status==="degraded"||releaseInfo?.available||releaseInfo?.required)&&<section className={"system-notice"+(releaseInfo?.required?" system-notice--required":"")} role="status">
+      <div className="system-notice-copy">
+        <b>{releaseInfo?.required?"Update required":serviceHealth==="degraded"?"Morrow service is unavailable":releaseInfo?.status==="degraded"?"Morrow is operating in degraded mode":"A Morrow update is available"}</b>
+        <span>{releaseInfo?.required?"This app version is no longer supported. Install the latest build to continue reliably.":serviceHealth==="degraded"?"The server health check failed. Messaging and account features may be temporarily unavailable.":releaseInfo?.status==="degraded"?(releaseInfo.message||"Some features may be unreliable. Check for an app update."):"Version "+(releaseInfo?.versionName||"new")+" is ready to install."}</span>
+      </div>
+      {(releaseInfo?.available||releaseInfo?.required)&&releaseInfo?.apkUrl&&<a className="system-notice-action" href={releaseInfo.apkUrl} target="_blank" rel="noreferrer">{releaseInfo.required?"Update now":"Get update"} <ArrowUpRight size={14}/></a>}
+    </section>}
     <header className="mobile-topbar app-topbar"><div className="brand-lockup"><span className="brand-mark"><Leaf size={18}/></span><span className="brand-name">morrow<span>.</span></span><span className="topbar-context">{view==="chats"?"Your conversations":view==="people"?"Your circle":view==="settings"?"Personal space":view==="today"?"A little ahead":"Shared spaces"}</span></div><div className="mobile-top-actions">{(!isOnline||offlineQueue.length>0)&&<span className="connection-pill">{!isOnline?"Offline":offlineQueue.length+" queued"}</span>}<button className="icon-button" aria-label="Search everywhere" onClick={()=>setGlobalSearch(true)}><Search size={18}/></button><button className="icon-button mobile-profile" aria-label="Your profile" onClick={()=>setView("settings")}><Avatar name={user.name} size="small" avatarUrl={user.avatarUrl}/></button></div></header>
     <main className="workspace">
       {inboxView?<><aside className={"inbox-panel"+(mobileChatOpen?" inbox-panel--hidden-mobile":"")}>
