@@ -105,22 +105,35 @@
   .call-overlay { animation: none; }
 }
 
-/* ---- Clearance for the published-site badge ----
-   The ZCode/Z.ai published site pins a small "Made with Z.ai" badge in the
-   bottom-right corner at z-index above everything. These rules activate only
-   when that badge is actually present (see main.jsx), lifting the navigation
-   dock, composer, toasts and call controls so nothing is covered. */
-.z-badge-clearance .mobile-nav { bottom: calc(64px + env(safe-area-inset-bottom)) !important; }
-.z-badge-clearance .toast { bottom: 72px; }
-.z-badge-clearance .call-dock { bottom: calc(66px + env(safe-area-inset-bottom)); }
-.z-badge-clearance .workspace { padding-bottom: 158px; }
-@media (min-width: 801px) {
-  .z-badge-clearance .mobile-nav { bottom: 66px; }
+/* Published Z.ai badge clearance: keep the dock close to the bottom,
+   but place it above the compact attribution rather than lifting the whole app. */
+.z-badge-clearance .mobile-nav {
+  bottom:calc(34px + env(safe-area-inset-bottom)) !important;
 }
-@media (max-width: 800px) {
-  .z-badge-clearance .workspace { height: calc(100dvh - 60px - 132px - env(safe-area-inset-bottom)) !important; padding-bottom: 0 !important; }
-  .z-badge-clearance .inbox-panel { padding-bottom: calc(150px + env(safe-area-inset-bottom)) !important; }
+.z-badge-clearance .toast { bottom:72px; }
+.z-badge-clearance .call-dock {
+  bottom:calc(38px + env(safe-area-inset-bottom));
+}
+@media (min-width:801px) {
+  .z-badge-clearance .mobile-nav { bottom:34px !important; }
+}
+@media (max-width:800px) {
+  .z-badge-clearance .workspace {
+    height:auto !important;
+    flex:1 1 auto;
+    padding:0 !important;
+  }
+  .z-badge-clearance .mobile-nav {
+    bottom:calc(34px + env(safe-area-inset-bottom)) !important;
+  }
+  .z-badge-clearance .inbox-panel {
+    padding-bottom:10px !important;
+  }
   .z-badge-clearance .page-scroll,
-  .z-badge-clearance .settings-page { padding-bottom: calc(164px + env(safe-area-inset-bottom)) !important; }
-  .z-badge-clearance .conversation-host--open .conversation-panel { padding-bottom: calc(env(safe-area-inset-bottom) + 58px) !important; }
+  .z-badge-clearance .settings-page {
+    padding-bottom:12px !important;
+  }
+  .z-badge-clearance .conversation-host--open .conversation-panel {
+    padding-bottom:calc(env(safe-area-inset-bottom) + 32px) !important;
+  }
 }
