@@ -30,12 +30,16 @@ try {
   for (const theme of ["prism", "meadow", "midnight"]) {
     await page.locator(`[data-theme-choice="${theme}"]`).last().click();
     assert.equal(await page.locator("html").getAttribute("data-theme"), theme, `theme ${theme} should apply`);
+    await page.screenshot({ path: `test-results/settings-${theme}.png`, fullPage: false });
     assert.equal(await page.evaluate(() => localStorage.getItem("morrow-theme")), theme, `theme ${theme} should persist`);
     console.log("PASS theme " + theme);
   }
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator(".app-shell").waitFor({ state: "visible", timeout: 20000 });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "midnight");
   assert.equal(await page.locator("html").getAttribute("data-theme"), "midnight");
+  await page.getByRole("button", { name: "You", exact: true }).click();
+  await page.locator(".settings-page").waitFor({ state: "visible" });
   console.log("PASS theme persists after reload");
 
   const bubbleStyles = await page.evaluate(() => {
