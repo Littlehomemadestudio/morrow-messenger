@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 
-const nativeApiOrigin = "https://fedora-1.tail0b4b1a.ts.net:8444";
+const nativeApiOrigin = "https://fedora-1.tail0b4b1a.ts.net";
 const configuredOrigin = String(import.meta.env.VITE_API_BASE_URL || "").trim();
 
 export const API_BASE_URL = (configuredOrigin || (Capacitor.isNativePlatform() ? nativeApiOrigin : "")).replace(/\/+$/, "");
