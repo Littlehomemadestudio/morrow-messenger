@@ -149,3 +149,13 @@ Back up the entire `data/` directory together. Without `data/.message-key`, encr
 - `server/index.js` — HTTP API, SQLite persistence, session auth, encryption, Web Push and Socket.IO.
 - `capacitor.config.ts` and `android/` — Android app shell.
 - `.github/workflows/android.yml` — CI build and Android emulator smoke test.
+
+## Releases and interactive reader
+
+Every push to `main` runs the Android build and emulator layout smoke test. Successful builds use a monotonically increasing Android version code and publish the tested APK, release manifest and interactive field guide through the GitHub Pages workflow.
+
+The installed app checks the release manifest periodically. It displays a notice when a newer build is available or when the manifest marks the service as degraded. It also checks `/health`, which verifies that the HTTP service can read from SQLite. A failed health check is shown in the app as a service warning.
+
+Android does not allow an ordinary app to silently replace its own package. Morrow opens the APK download and Android still requires the user to confirm installation. The CI debug signing key is retained in a private GitHub Actions cache so consecutive test builds can update the same installation. This is for private sideload testing, not Play Store distribution.
+
+The interactive reader source lives in `docs/`. The update policy is controlled by `public/update-policy.json`; set `status` to `degraded` and provide a short `message` to publish a service notice with the next successful build.
