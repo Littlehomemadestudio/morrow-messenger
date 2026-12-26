@@ -6,7 +6,7 @@ import {
   Forward, Heart, Image, Leaf, ListChecks, LockKeyhole, LogOut, MessageCircle,
   Mic, Play, Pause, ArrowDown, MoreHorizontal, MoreVertical, Paperclip, Pencil, Pin, Plus, Reply,
   Search, Send, Settings, ShieldCheck, Smile, Sparkles, Trash2, UserPlus,
-  UserRound, Users, Volume2, VolumeX, X, Palette, Camera, Link2, Menu,
+  UserRound, Users, Volume2, VolumeX, X, Palette, Camera, Link2, Menu, Phone, Video,
   CalendarPlus, FolderHeart, FileUp, Square, CircleCheck, Info, CheckCircle2
 } from "lucide-react";
 import "@fontsource/dm-sans/400.css";
@@ -19,12 +19,13 @@ import "./styles.css";
 import { TodayPage, NoticeboardPage, PublicProfilePage, IdentityCard, AvailabilityPanel } from "./PlusFeatures.jsx";
 import { decodeVapidKey, registerMorrowWorker } from "./pwa.js";
 import { API_BASE_URL, apiUrl, resolveApiPayload } from "./network.js";
+import { useCallSystem, CallOverlay } from "./Call.jsx";
 
 const EMOJIS = ["❤️", "😂", "✨", "👍", "🥹", "🎉", "☀️", "🤔"];
 const EMPTY_DATA = { conversations: [], contacts: [], saved: [], events: [], tasks: [], memories: [], scheduled: [], reminders: [], dailyNotes: [], sessions: [] };
 const APP_VERSION_CODE = Number(import.meta.env.VITE_APP_VERSION_CODE || 2);
 const APP_VERSION_NAME = import.meta.env.VITE_APP_VERSION_NAME || "0.4.0";
-const UPDATE_MANIFEST_URL = "https://littlehomemadestudio.github.io/morrow-messenger/update.json";
+const UPDATE_MANIFEST_URL = String(import.meta.env.VITE_UPDATE_MANIFEST_URL || "/update-manifest.json");
 
 async function api(url, options = {}) {
   const headers = { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
@@ -43,7 +44,17 @@ const relativeTime = (value) => {
 };
 const initials = (name = "") => name.split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase() || "?";
 const avatarColor = (name = "") => ["sage", "blue", "peach", "lavender", "mint", "yellow"][name.split("").reduce((n, c) => n + c.charCodeAt(0), 0) % 6];
-const previewText = (message) => !message ? "Start a conversation" : message.kind === "image" ? "Shared a photo" : message.kind === "voice" ? "Sent a voice message" : message.kind === "file" ? "Shared a file" : message.content;
+const callLabel = (message) => {
+  try {
+    const info = JSON.parse(message.content || "{}");
+    const kind = info.type === "video" ? "Video call" : "Voice call";
+    if (info.status === "missed" || info.status === "busy") return kind + " · missed";
+    if (info.status === "declined") return kind + " · declined";
+    if (info.duration) return kind + " · " + Math.floor(info.duration / 60) + ":" + String(info.duration % 60).padStart(2, "0");
+    return kind;
+  } catch { return "Call"; }
+};
+const previewText = (message) => !message ? "Start a conversation" : message.kind === "image" ? "Shared a photo" : message.kind === "voice" ? "Sent a voice message" : message.kind === "file" ? "Shared a file" : message.kind === "call" ? callLabel(message) : message.content;
 const dataUrl = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result);
@@ -200,6 +211,23 @@ function MessageItem({ message, user, onReply, onEdit, onDelete, onSave, onForwa
   </div>;
 }
 
+function CallPill({ message }) {
+  let info = {};
+  try { info = JSON.parse(message.content || "{}"); } catch { /* plain text */ }
+  const video = info.type === "video";
+  const base = video ? "Video call" : "Voice call";
+  let detail = "";
+  if (info.status === "missed") detail = " · no answer";
+  else if (info.status === "declined") detail = " · declined";
+  else if (info.status === "busy") detail = " · busy";
+  else if (info.duration) detail = " · " + Math.floor(info.duration / 60) + ":" + String(info.duration % 60).padStart(2, "0");
+  return <div className="call-log-pill" title={base + detail + " · " + fmtTime(message.createdAt)}>
+    <span className="call-log-icon">{video ? <Video size={14} /> : <Phone size={14} />}</span>
+    <span>{base}{detail}</span>
+    <time>{fmtTime(message.createdAt)}</time>
+  </div>;
+}
+
 function PollCard({ message, onVote }) {
   const poll = message.poll;
   const [selected, setSelected] = useState(poll?.options?.filter(o => o.mine).map(o => o.id) || []);
@@ -219,7 +247,7 @@ function PollCard({ message, onVote }) {
   </div>;
 }
 
-function ConversationView({ conversation, user, data, onSend, onAttach, onVoice, onReply, onSchedule, onRemind, replyTo, setReplyTo, onMessageAction, onBulkDelete, onVote, onOpenSettings, onOpenShared, onOpenBoard, onOpenPoll, onOpenEvent, onBack, draft, setDraft, busy, unreadAfter, voiceDraft, onSendVoice, onDiscardVoice, onTyping, typingUsers, connected }) {
+function ConversationView({ conversation, user, data, onSend, onAttach, onVoice, onReply, onSchedule, onRemind, replyTo, setReplyTo, onMessageAction, onBulkDelete, onVote, onOpenSettings, onOpenShared, onOpenBoard, onOpenPoll, onOpenEvent, onBack, onCall, draft, setDraft, busy, unreadAfter, voiceDraft, onSendVoice, onDiscardVoice, onTyping, typingUsers, connected }) {
   const endRef = useRef(null);
   const bodyRef = useRef(null);
   const inputRef = useRef(null);
@@ -258,6 +286,8 @@ function ConversationView({ conversation, user, data, onSend, onAttach, onVoice,
       <div className="conversation-person"><b>{conversation.name}</b><span>{!connected ? "Reconnecting…" : typingUsers?.length ? (typingUsers.length===1 ? typingUsers[0]+" is typing…" : "A few people are typing…") : conversation.isGroup ? conversation.members.length + " people · " + (conversation.description || "A little space together") : conversation.members.find(m=>m.id!==user.id)?.status || "Your conversation"}</span></div>
       {selectedIds.length>0 ? <div className="selection-toolbar"><span>{selectedIds.length} selected</span><button disabled={!ownedSelected.length} onClick={()=>onBulkDelete(ownedSelected).then(()=>setSelectedIds([]))}><Trash2 size={15}/> Delete mine</button><button title="Clear selection" onClick={()=>setSelectedIds([])}><X size={16}/></button></div> :
       <div className="conversation-actions">
+        {!conversation.isGroup && <button className="icon-button" title="Voice call" aria-label="Start a voice call" onClick={() => onCall && onCall(false)}><Phone size={18} /></button>}
+        {!conversation.isGroup && <button className="icon-button" title="Video call" aria-label="Start a video call" onClick={() => onCall && onCall(true)}><Video size={18} /></button>}
         <button className="icon-button" title="Noticeboard" onClick={onOpenBoard}><Pin size={18}/></button>
         <button className="icon-button" title="Shared space" onClick={onOpenShared}><FolderHeart size={18}/></button>
         <button className="icon-button" title="Create poll" onClick={onOpenPoll}><ListChecks size={18}/></button>
@@ -278,6 +308,7 @@ function ConversationView({ conversation, user, data, onSend, onAttach, onVoice,
           {message.kind === "poll" ? <div className={"message-row message-row--" + (message.senderId===user.id?"me":"them")}><PollCard message={message} onVote={onVote}/></div> :
            message.kind === "event" ? <div className={"message-row message-row--" + (message.senderId===user.id?"me":"them")}><div className="event-message"><CalendarDays size={17}/><div><b>{message.content}</b><small>See the shared events in this conversation's space.</small></div></div></div> :
            message.kind === "memory" ? <div className={"message-row message-row--" + (message.senderId===user.id?"me":"them")}><div className="memory-message"><Heart size={16}/><span>{message.content}</span>{message.attachment?.mime?.startsWith("image/")&&<a href={message.attachment.url} target="_blank" rel="noreferrer"><img src={message.attachment.url} alt={message.attachment.name}/></a>}</div></div> :
+           message.kind === "call" ? <div className="call-log-row"><CallPill message={message} /></div> :
            <MessageItem message={message} user={user} showAuthor={!grouped} grouped={grouped} selected={selectedIds.includes(message.id)} onSelect={(m)=>setSelectedIds(current=>current.includes(m.id)?current.filter(x=>x!==m.id):[...current,m.id])} onReply={setReplyTo} onEdit={(m)=>onMessageAction("edit",m)} onDelete={(m)=>onMessageAction("delete",m)} onSave={(m)=>onMessageAction("save",m)} onForward={(m)=>onMessageAction("forward",m)} onReact={(m,emoji)=>onMessageAction("react",m,emoji)} onRemind={onRemind} onPin={m=>onMessageAction("pin",m)}/>}
         </React.Fragment>;
       })}
@@ -498,6 +529,7 @@ function App() {
   const mediaRecorder=useRef(null);
   const audioChunks=useRef([]);
   const socketRef=useRef(null);
+  const call=useCallSystem({ socketRef, user, notify: notifyError });
 
   const refresh=useCallback(async()=>{const [result,sessionResult]=await Promise.all([api("/api/bootstrap"),api("/api/sessions")]);result.sessions=sessionResult.sessions||[];setData(result);return result;},[]);
   const active=useMemo(()=>data.conversations.find(c=>c.id===activeId)||null,[data.conversations,activeId]);
@@ -566,6 +598,7 @@ function App() {
   useEffect(()=>{
     if(!user)return;
     const socket=io(API_BASE_URL || undefined,{transports:["websocket","polling"],withCredentials:true});socketRef.current=socket;
+    call.attach(socket);
     socket.on("connect",()=>setSocketConnected(true));
     socket.on("disconnect",()=>setSocketConnected(false));
     socket.on("typing:update",payload=>{
@@ -760,7 +793,7 @@ function App() {
         <div className="inbox-footnote"><ShieldCheck size={14}/> Your conversations belong to you.</div>
       </aside>
       <div className={"conversation-host"+(mobileChatOpen?" conversation-host--open":"")}>
-        <ConversationView conversation={active} user={user} data={data} draft={draft} setDraft={changeDraft} busy={busy} voiceDraft={voiceDraft} onSendVoice={sendVoiceDraft} onDiscardVoice={discardVoiceDraft} typingUsers={active?Object.entries(typingByConversation[active.id]||{}).filter(([id])=>id!==user.id).map(([,name])=>name):[]} connected={socketConnected} onTyping={()=>{if(active?.id)socketRef.current?.emit("typing",active.id);}} unreadAfter={active?unreadAnchors[active.id]:undefined} onBulkDelete={bulkDelete} replyTo={replyTo} setReplyTo={setReplyTo} onSend={sendMessage} onAttach={e=>{const file=e.target.files?.[0];if(file)uploadFile(file);e.target.value="";}} onVoice={voiceAction} onMessageAction={messageAction} onVote={vote} onRemind={message=>setModal({type:"reminder",initial:{messageId:message.id,messagePreview:message.content,remindAt:toLocalInput(Date.now()+3600000),note:""}})} onSchedule={()=>setModal({type:"schedule",initial:{content:draft,sendAt:toLocalInput(Date.now()+3600000)}})} onOpenBoard={()=>{setView("board");setMobileChatOpen(false);}} onOpenSettings={()=>setModal({type:"settings",initial:active?{name:active.name,description:active.description,accent:active.accent,wallpaper:active.wallpaper,expirySeconds:active.expirySeconds,pinned:active.pinned,muted:active.muted,notifications:active.notifications}:{}})} onOpenShared={()=>{setView("shared");setMobileChatOpen(false);}} onOpenPoll={()=>setModal({type:"poll",initial:{options:["",""]}})} onOpenEvent={()=>setModal({type:"event"})} onBack={()=>setMobileChatOpen(false)}/>
+        <ConversationView conversation={active} user={user} data={data} draft={draft} setDraft={changeDraft} busy={busy} voiceDraft={voiceDraft} onSendVoice={sendVoiceDraft} onDiscardVoice={discardVoiceDraft} typingUsers={active?Object.entries(typingByConversation[active.id]||{}).filter(([id])=>id!==user.id).map(([,name])=>name):[]} connected={socketConnected} onTyping={()=>{if(active?.id)socketRef.current?.emit("typing",active.id);}} unreadAfter={active?unreadAnchors[active.id]:undefined} onBulkDelete={bulkDelete} replyTo={replyTo} setReplyTo={setReplyTo} onSend={sendMessage} onAttach={e=>{const file=e.target.files?.[0];if(file)uploadFile(file);e.target.value="";}} onVoice={voiceAction} onMessageAction={messageAction} onVote={vote} onRemind={message=>setModal({type:"reminder",initial:{messageId:message.id,messagePreview:message.content,remindAt:toLocalInput(Date.now()+3600000),note:""}})} onSchedule={()=>setModal({type:"schedule",initial:{content:draft,sendAt:toLocalInput(Date.now()+3600000)}})} onOpenBoard={()=>{setView("board");setMobileChatOpen(false);}} onCall={(video)=>call.start(active,video)} onOpenSettings={()=>setModal({type:"settings",initial:active?{name:active.name,description:active.description,accent:active.accent,wallpaper:active.wallpaper,expirySeconds:active.expirySeconds,pinned:active.pinned,muted:active.muted,notifications:active.notifications}:{}})} onOpenShared={()=>{setView("shared");setMobileChatOpen(false);}} onOpenPoll={()=>setModal({type:"poll",initial:{options:["",""]}})} onOpenEvent={()=>setModal({type:"event"})} onBack={()=>setMobileChatOpen(false)}/>
       </div></>:null}
       {view==="people"&&<PeoplePage data={data} onOpen={openPerson} onNewContact={()=>setModal({type:"addContact"})}/>}
       {view==="settings"&&<SettingsPage user={user} onSaveProfile={profileSave} onLogout={logout} browserNotifications={browserNotifications} setBrowserNotifications={toggleNotifications} pushEnabled={pushEnabled} onEnablePush={enablePush} sessions={data.sessions||[]} onRevokeSession={revokeSession} onExport={exportData} onBackup={createBackup} onUploadAvatar={uploadAvatar} onRemoveAvatar={removeAvatar} canInstall={Boolean(installPrompt)} onInstall={installMorrow} onGenerateRecoveryCode={generateRecoveryCode} toastError={notifyError}/>}
@@ -774,6 +807,7 @@ function App() {
     <nav className="mobile-nav" aria-label="Main navigation">{nav()}</nav>
     {modal&&<Modal modal={modal} close={()=>setModal(null)} data={data} active={active} user={user} submit={submitModal} update={(key,value)=>setModal(value)} toastError={notifyError}/>}
     {globalSearch&&<div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setGlobalSearch(false)}><div className="new-modal search-modal"><div className="modal-head"><div><span className="eyebrow">FIND THE LITTLE THINGS</span><h2>Search Morrow</h2></div><button className="icon-button" onClick={()=>setGlobalSearch(false)}><X size={18}/></button></div><label className="search-field search-modal-field"><Search size={17}/><input autoFocus value={searchQuery} onChange={e=>runSearch(e.target.value)} placeholder="Search messages and conversations"/></label><div className="search-results">{searchResults.map(m=><button className="search-result" key={m.id} onClick={()=>{setGlobalSearch(false);openConversation(m.conversationId);}}><span><b>{m.conversationName} · {m.sender}</b><small>{m.content}</small></span><ArrowUpRight size={16}/></button>)}{searchQuery.length>=2&&!searchResults.length&&<div className="small-empty">No messages found for that search.</div>}</div><small className="demo-hint">Search runs across conversations you belong to.</small></div></div>}
+    <CallOverlay ui={call.ui} onAnswer={call.answer} onDecline={()=>call.decline("user")} onHangup={call.hangup} onToggleMute={call.toggleMute} onToggleCamera={call.toggleCamera} onClose={call.dismissEnded} />
     {recording&&<div className="recording-pill"><span className="recording-dot"/> Recording voice message <button onClick={voiceAction}><Square size={14}/> Finish</button></div>}
     {toast&&<Notice onClose={()=>setToast("")}>{toast}</Notice>}
   </div>;
