@@ -22,3 +22,6 @@ android/capacitor-cordova-android-plugins/src/main/libs/
 
 __pycache__/
 *.py[cod]
+.zcode-site/
+.zcode-site.json
+webview-apk/build/
