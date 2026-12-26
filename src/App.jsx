@@ -105,30 +105,16 @@ function NavItem({ active, icon: Icon, label, count, onClick }) {
 
 function AuthScreen({ onAuthed }) {
   const [mode, setMode] = useState("login");
-  const [identity, setIdentity] = useState("");
-  const [password, setPassword] = useState("");
-  const [recoveryCode, setRecoveryCode] = useState("");
   const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(event) {
     event.preventDefault(); setBusy(true); setError("");
     try {
       const result = mode === "login"
-        ? await api("/api/auth/login", { method: "POST", body: JSON.stringify({ identity, password }) })
-        : mode === "recover"
-          ? await api("/api/auth/recover", { method: "POST", body: JSON.stringify({ identity, code:recoveryCode, password }) })
-          : await api("/api/auth/register", { method: "POST", body: JSON.stringify({ name, username, email, password }) });
-      onAuthed(result.user);
-    } catch (e) { setError(e.message); }
-    finally { setBusy(false); }
-  }
-  async function demo() {
-    setBusy(true); setError("");
-    try {
-      const result = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ identity: "morrow-demo", password: "morrow-demo" }) });
+        ? await api("/api/auth/login", { method: "POST", body: JSON.stringify({ identity: name, password }) })
+        : await api("/api/auth/register", { method: "POST", body: JSON.stringify({ name, password }) });
       onAuthed(result.user);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -137,27 +123,19 @@ function AuthScreen({ onAuthed }) {
     <div className="auth-side">
       <div className="brand-lockup"><span className="brand-mark"><Leaf size={19} /></span><span className="brand-name">morrow<span>.</span></span></div>
       <div className="auth-message"><span className="eyebrow">A LITTLE SPACE TO CATCH UP</span><h1>Stay close.<br/><em>Feel at home.</em></h1><p>A calmer place for everyday conversations, little plans, and the people who matter.</p><div className="auth-orbit"><span><MessageCircle size={18}/></span><i/><b/><small>here, together</small></div></div>
-      <div className="auth-footer"><ShieldCheck size={14}/> Private to your Morrow circle.</div>
+      <div className="auth-footer"><ShieldCheck size={14}/> Your conversations, your circle.</div>
     </div>
     <div className="auth-form-side">
       <form className="auth-card" onSubmit={submit}>
-        <span className="eyebrow">{mode === "login" ? "WELCOME BACK" : mode === "recover" ? "ACCOUNT RECOVERY" : "MAKE YOURSELF AT HOME"}</span>
-        <h2>{mode === "login" ? "Good to see you." : mode === "recover" ? "Let's get you back in." : "A space of your own."}</h2>
-        <p>{mode === "login" ? "Sign in and pick up where you left off." : mode === "recover" ? "Use the one-time recovery code you saved from your account settings." : "Create your account and bring your people along."}</p>
-        {mode === "register" && <>
-          <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="How should we call you?" required maxLength={40}/></label>
-          <label>Username<input value={username} onChange={(e) => setUsername(e.target.value.replace(/^@/, ""))} placeholder="yourname" required minLength={3} maxLength={24}/></label>
-          <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required/></label>
-        </>}
-        {mode !== "register" && <label>Email or username<div className="input-with-icon"><AtSign size={17}/><input value={identity} onChange={(e) => setIdentity(e.target.value)} autoComplete="username" placeholder="you or @username" required/></div></label>}
-        {mode === "recover" && <label>One-time recovery code<input value={recoveryCode} onChange={e=>setRecoveryCode(e.target.value.toUpperCase())} placeholder="MORROW-..." autoCapitalize="characters" required/></label>}
-        <label>{mode === "recover" ? "New password" : "Password"}<div className="input-with-icon"><LockKeyhole size={17}/><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="At least 8 characters" required minLength={8}/></div></label>
+        <span className="eyebrow">{mode === "login" ? "WELCOME BACK" : "MAKE YOURSELF AT HOME"}</span>
+        <h2>{mode === "login" ? "Good to see you." : "A space of your own."}</h2>
+        <p>{mode === "login" ? "Enter your name and password to continue." : "Choose a name and password to create your space."}</p>
+        <label>Name<input value={name} onChange={(e) => setName(e.target.value.trimStart().toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0,24))} autoComplete="username" placeholder="yourname" required minLength={3} maxLength={24} pattern="[a-z0-9_]{3,24}" title="Use 3–24 letters, numbers, or underscores."/></label>
+        <label>Password<div className="input-with-icon"><LockKeyhole size={17}/><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="At least 8 characters" required minLength={8} maxLength={128}/></div></label>
         {error && <div className="form-error">{error}</div>}
-        <button className="primary-button auth-submit" disabled={busy}>{busy ? "One moment..." : mode === "login" ? "Sign in" : mode === "recover" ? "Reset password" : "Create account"} <ArrowUpRight size={17}/></button>
-        <div className="auth-switch">{mode === "login" ? "New to Morrow?" : mode === "recover" ? "Remembered your password?" : "Already have a space?"} <button type="button" onClick={() => {setMode(mode === "login" ? "register" : "login");setError("");}}>{mode === "login" ? "Create an account" : "Back to sign in"}</button></div>
-        {mode === "login" && <button type="button" className="auth-recovery-link" onClick={()=>{setMode("recover");setError("");}}>I have an account recovery code</button>}
-        {mode === "recover" && <p className="recovery-explainer">Recovery codes are generated in Settings. Each code works once and expires after 90 days.</p>}
-        {mode === "login" && <><div className="auth-divider"><span>OR</span></div><button type="button" className="demo-button" onClick={demo} disabled={busy}>Explore the sample space <ArrowUpRight size={15}/></button><small className="demo-hint">Demo account · morrow-demo / morrow-demo</small></>}
+        <button className="primary-button auth-submit" disabled={busy}>{busy ? "One moment..." : mode === "login" ? "Continue" : "Create account"} <ArrowUpRight size={17}/></button>
+        <div className="auth-switch">{mode === "login" ? "New to Morrow?" : "Already have a space?"} <button type="button" onClick={() => {setMode(mode === "login" ? "register" : "login");setError("");}}>{mode === "login" ? "Create an account" : "Back to sign in"}</button></div>
+        <small className="demo-hint">Names are unique. No email address or external account is needed.</small>
       </form>
     </div>
   </div>;
