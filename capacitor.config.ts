@@ -4,8 +4,13 @@ const config: CapacitorConfig = {
   appId: "studio.littlehomemade.morrow",
   appName: "Morrow",
   webDir: "dist",
+  // The Android package is a thin remote-web app shell. The website owns
+  // the UI and all application data; no bundled React screen is shown.
   server: {
-    androidScheme: "https"
+    url: "https://morrow-messenger-g3vx.zai-ai.site/",
+    androidScheme: "https",
+    cleartext: false,
+    allowNavigation: ["morrow-messenger-g3vx.zai-ai.site"]
   },
   android: {
     allowMixedContent: false,
