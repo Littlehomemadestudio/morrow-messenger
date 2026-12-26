@@ -1168,7 +1168,14 @@ const server = http.createServer(async (req,res) => {
       return json(res,404,{error:"That Morrow route does not exist."});
     }
 
-    if(pathname === "/health") return json(res,200,{ok:true,service:"morrow"});
+    if(pathname === "/health") {
+      try {
+        DB.prepare("SELECT 1 AS healthy").get();
+        return json(res,200,{ok:true,status:"operational",service:"morrow"});
+      } catch {
+        return json(res,503,{ok:false,status:"degraded",service:"morrow"});
+      }
+    }
     const user=sessionUser(req);
     const requested=pathname==="/"?"/index.html":pathname;
     const file=path.resolve(DIST,"."+requested);
