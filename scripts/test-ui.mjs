@@ -25,6 +25,7 @@ try {
   assert.ok(dimensions.content > dimensions.client, "settings must have an independently scrollable content region");
   await page.locator(".settings-page").evaluate(el => { el.scrollTop = el.scrollHeight; });
   assert.ok(await page.locator(".settings-page").evaluate(el => el.scrollTop) > 0, "settings scroll position must advance");
+  await page.locator(".settings-page").evaluate(el => { el.scrollTop = 0; });
   console.log("PASS settings page scrolls independently");
 
   for (const theme of ["prism", "meadow", "midnight"]) {
