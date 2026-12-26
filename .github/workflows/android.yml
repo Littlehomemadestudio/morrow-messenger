@@ -155,7 +155,7 @@ jobs:
   ui-smoke:
     name: Android layout and launch smoke test
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
