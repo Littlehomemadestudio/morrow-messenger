@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9eee7">
+  <meta name="description" content="The Morrow field guide. A considered guide to the messenger, its features, releases and privacy boundaries.">
+  <title>Morrow — Field Guide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./reader.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="progress"></span></div>
+  <header class="topbar">
+    <a class="wordmark" href="#top" aria-label="Morrow field guide home"><span class="mark">m</span><span>morrow<span class="period">.</span></span><small>FIELD GUIDE</small></a>
+    <div class="top-actions">
+      <label class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find in this guide" aria-label="Search this guide"><kbd>/</kbd></label>
+      <button class="tool-button" id="theme" type="button" aria-label="Toggle reading theme" title="Toggle theme">◐</button>
+      <a class="top-link" href="https://github.com/Littlehomemadestudio/morrow-messenger" target="_blank" rel="noreferrer">Repository ↗</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-grain" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> A FIELD GUIDE TO MORROW</p>
+        <h1>Stay close.<br><em>Stay considered.</em></h1>
+        <p class="hero-lede">A quieter place for everyday conversations. This guide explains what Morrow does, how it works, and where its current limits are.</p>
+        <div class="hero-actions">
+          <a class="button button-light" href="#the-app">Start reading <span>↓</span></a>
+          <a class="button button-quiet" href="#releases">Release notes <span>↗</span></a>
+        </div>
+      </div>
+      <div class="hero-side">
+        <div class="signal-card">
+          <div class="signal-top"><span class="eyebrow">CURRENT RELEASE</span><span class="live-dot" id="release-dot"></span></div>
+          <div class="release-version" id="version">0.4.0</div>
+          <div class="release-meta" id="published">Checking release feed…</div>
+          <div class="signal-rule"></div>
+          <div class="signal-row"><span>Service</span><b id="service-status">Checking</b></div>
+          <div class="signal-row"><span>Android build</span><b id="apk-status">Checking</b></div>
+          <a class="signal-download" id="download" href="#releases">Release details <span>↗</span></a>
+        </div>
+        <div class="hero-index"><span>01</span><span>PRODUCT / GUIDE</span><span>2026</span></div>
+      </div>
+      <div class="hero-orbit" aria-hidden="true"><div class="orbit-ring"></div><div class="orbit-ring orbit-ring-two"></div><div class="orbit-core">m.</div></div>
+    </section>
+
+    <div class="reader-layout">
+      <aside class="contents">
+        <div class="contents-head"><span class="eyebrow">IN THIS GUIDE</span><span class="contents-count">08 CHAPTERS</span></div>
+        <nav id="toc" aria-label="Guide contents">
+          <a href="#the-app" class="active"><span>01</span>The app</a>
+          <a href="#conversations"><span>02</span>Conversations</a>
+          <a href="#people"><span>03</span>People & groups</a>
+          <a href="#shared"><span>04</span>Shared space</a>
+          <a href="#reliability"><span>05</span>Reliability</a>
+          <a href="#releases"><span>06</span>Releases & updates</a>
+          <a href="#privacy"><span>07</span>Privacy boundaries</a>
+          <a href="#limits"><span>08</span>Known limits</a>
+        </nav>
+        <div class="contents-foot"><span class="reading-dot"></span><span id="reading-time">6 MIN READ</span></div>
+      </aside>
+
+      <article class="article" id="article">
+        <div class="article-toolbar">
+          <span class="eyebrow">THE MORROW GUIDE / VERSION 0.4</span>
+          <div class="type-tools"><button id="smaller" type="button" aria-label="Decrease text size">A−</button><button id="larger" type="button" aria-label="Increase text size">A+</button><button id="copy-link" type="button" aria-label="Copy current section link">↗</button></div>
+        </div>
+
+        <section class="chapter" id="the-app" data-search="morrow messenger app overview mobile first">
+          <div class="chapter-index">CHAPTER 01 <span>OVERVIEW</span></div>
+          <h2>A small place<br>for staying in touch.</h2>
+          <p class="intro">Morrow is a mobile-first messenger for a small circle. It combines direct conversations, group spaces and practical shared tools without turning the interface into another noisy social feed.</p>
+          <div class="quote-panel"><span class="quote-mark">“</span><p>Designed around the everyday rhythm of a conversation: arrive, catch up, make a plan, leave the space a little clearer.</p><span class="quote-credit">THE MORROW PRINCIPLE</span></div>
+          <div class="fact-grid">
+            <div class="fact"><span class="fact-number">01</span><b>One shared client</b><p>React and Vite power the web app. Capacitor packages the same client for Android.</p></div>
+            <div class="fact"><span class="fact-number">02</span><b>Small by design</b><p>Direct and group conversations are the centre. Extra tools stay attached to the people using them.</p></div>
+            <div class="fact"><span class="fact-number">03</span><b>Self-hosted service</b><p>A Node.js API, SQLite storage and Socket.IO keep the service under its own deployment.</p></div>
+          </div>
+        </section>
+
+        <section class="chapter" id="conversations" data-search="messages chats direct group live typing receipts reactions replies">
+          <div class="chapter-index">CHAPTER 02 <span>MESSAGING</span></div>
+          <h2>Conversations<br>that keep their context.</h2>
+          <p>Messages support replies, editing, deletion, forwarding, reactions, bookmarks, shared pins, search and read receipts. Live delivery uses Socket.IO; typing indicators and online presence keep the conversation responsive.</p>
+          <div class="feature-list">
+            <div><span class="feature-glyph">↗</span><span><b>Live exchange</b><small>New messages, typing state and presence update in connected clients.</small></span><span class="feature-state">AVAILABLE</span></div>
+            <div><span class="feature-glyph">◷</span><span><b>Time-aware tools</b><small>Schedule a message or create a reminder for a later moment.</small></span><span class="feature-state">AVAILABLE</span></div>
+            <div><span class="feature-glyph">⌁</span><span><b>Voice and media</b><small>Share images, documents, audio and video. Voice notes include waveform playback.</small></span><span class="feature-state">AVAILABLE</span></div>
+          </div>
+        </section>
+
+        <section class="chapter" id="people" data-search="people profiles groups contacts directory invitations members">
+          <div class="chapter-index">CHAPTER 03 <span>PEOPLE</span></div>
+          <h2>People first.<br>Groups when useful.</h2>
+          <p>Profiles bring identity and status into one place. Group owners can manage membership, invitations, announcements and shared conversation settings. Daily Notes offer a short-lived personal update.</p>
+          <div class="split-note"><div><span class="eyebrow">PERSONAL</span><h3>Your profile</h3><p>Photo, display name, status, short bio, QR identity card and a shareable profile page.</p></div><div><span class="eyebrow">TOGETHER</span><h3>Group controls</h3><p>Owners, members, invitations, member removal, noticeboards and group announcements.</p></div></div>
+        </section>
+
+        <section class="chapter" id="shared" data-search="shared space planning events polls checklist notes memories availability">
+          <div class="chapter-index">CHAPTER 04 <span>SHARED SPACE</span></div>
+          <h2>Make the conversation<br>useful beyond the chat.</h2>
+          <p>Shared spaces keep practical details near the people who need them. Groups can coordinate with polls, events, RSVP, availability slots, checklists, notes, memories and link collections.</p>
+          <div class="timeline"><div><span>01</span><b>Collect</b><p>Save a message, link or memory worth returning to.</p></div><div><span>02</span><b>Coordinate</b><p>Make a poll or event and collect availability.</p></div><div><span>03</span><b>Keep visible</b><p>Use a noticeboard for information that should not disappear in the chat.</p></div></div>
+        </section>
+
+        <section class="chapter" id="reliability" data-search="reliability offline queue health service status reconnect">
+          <div class="chapter-index">CHAPTER 05 <span>RELIABILITY</span></div>
+          <h2>When the connection<br>is less than perfect.</h2>
+          <p>The web client tracks network availability and keeps a retry queue for text messages. Reconnection restores the live socket. A separate service health check can flag when the server is unavailable or degraded.</p>
+          <div class="status-panel"><div class="status-icon">◎</div><div><b>Service status is checked independently.</b><p>The app checks the server health endpoint and the release feed. A failed health check raises an in-app notice; it does not pretend the connection is healthy.</p></div></div>
+        </section>
+
+        <section class="chapter" id="releases" data-search="releases updates android apk github actions build install version">
+          <div class="chapter-index">CHAPTER 06 <span>RELEASES</span></div>
+          <h2>Updates should be<br>visible, not mysterious.</h2>
+          <p>Each successful main-branch build produces a versioned Android APK. The release feed records the build number, supported minimum version, service status and download location. Installed apps check that feed periodically and show an update notice when a newer build is available.</p>
+          <div class="release-panel">
+            <div><span class="eyebrow">LATEST BUILD</span><strong id="release-card-version">Checking…</strong><small id="release-card-date">Waiting for the release feed.</small></div>
+            <a class="button button-dark" id="release-download" href="#top">Check release <span>↗</span></a>
+          </div>
+          <p class="small-note">Android does not permit a normal app to silently replace itself. Morrow can notify you and open the APK download; Android still asks you to confirm installation.</p>
+        </section>
+
+        <section class="chapter" id="privacy" data-search="privacy security encryption at rest passwords sessions data">
+          <div class="chapter-index">CHAPTER 07 <span>PRIVACY</span></div>
+          <h2>Clear about what<br>is protected.</h2>
+          <p>Passwords are hashed with scrypt. Session tokens and recovery codes are stored as hashes. Message text, attachments and profile images are encrypted at rest using AES-256-GCM.</p>
+          <div class="privacy-callout"><span class="privacy-symbol">⌑</span><div><b>Encryption at rest is not end-to-end encryption.</b><p>The server holds the encryption key and can decrypt stored messages and attachments. Morrow does not currently provide end-to-end encryption. Treat it as a small self-hosted preview, not a hardened security product.</p></div></div>
+        </section>
+
+        <section class="chapter" id="limits" data-search="known limitations calls video voice push translation offline attachments password recovery">
+          <div class="chapter-index">CHAPTER 08 <span>KNOWN LIMITS</span></div>
+          <h2>What is not here<br>yet.</h2>
+          <p>A useful product guide should state its gaps plainly. These are current limitations, not hidden roadmap promises.</p>
+          <ul class="limit-list">
+            <li><span>01</span><div><b>Voice and video calls</b><p>Not implemented. Calling needs WebRTC signalling and STUN/TURN infrastructure.</p></div><em>NOT AVAILABLE</em></li>
+            <li><span>02</span><div><b>Native Android push</b><p>Firebase Cloud Messaging is not configured. Background Web Push applies to supported browser/PWA contexts.</p></div><em>NOT AVAILABLE</em></li>
+            <li><span>03</span><div><b>Offline attachments</b><p>The retry queue stores text messages only. Attachments are not queued while offline.</p></div><em>NOT AVAILABLE</em></li>
+            <li><span>04</span><div><b>Automatic translation</b><p>No translation provider is connected.</p></div><em>NOT AVAILABLE</em></li>
+            <li><span>05</span><div><b>Email recovery</b><p>Account recovery uses one-time codes, not email verification or password reset.</p></div><em>NOT AVAILABLE</em></li>
+          </ul>
+        </section>
+
+        <footer class="article-footer"><span class="footer-mark">m.</span><div><b>That is Morrow.</b><p>A little more room for the conversations that matter.</p></div><a href="#top">Back to top ↑</a></footer>
+      </article>
+    </div>
+  </main>
+  <div class="search-empty" id="search-empty" hidden>No chapters match that search.</div>
+  <script src="./reader.js" defer></script>
+</body>
+</html>
