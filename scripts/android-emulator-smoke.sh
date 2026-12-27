@@ -36,13 +36,9 @@ for dimension in 360x800 320x720 390x844; do
   adb exec-out screencap -p > "screenshots/${dimension}.png"
   adb shell pidof studio.littlehomemade.morrow
 done
-adb shell uiautomator dump /sdcard/morrow-window.xml
-adb pull /sdcard/morrow-window.xml screenshots/window.xml
-
 python3 - <<'PY'
 from pathlib import Path
 from PIL import Image
-import xml.etree.ElementTree as ET
 
 expected = {"360x800": (360, 800), "320x720": (320, 720), "390x844": (390, 844)}
 for name, dimensions in expected.items():
@@ -52,7 +48,4 @@ for name, dimensions in expected.items():
     colors = len(image.getcolors(maxcolors=1_000_000) or [])
     assert colors > 100, f"{name}: screenshot appears blank ({colors} colors)"
     print(f"PASS {name}: {image.width}x{image.height}, {colors} distinct colors")
-tree = ET.parse("screenshots/window.xml")
-labels = " ".join(node.attrib.get("text", "") for node in tree.iter())
-print("Visible Android accessibility labels:", labels[:700])
 PY
