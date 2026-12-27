@@ -217,12 +217,32 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-load -no-snapshot-save -wipe-data -memory 4096 -cores 4
-          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-load -no-snapshot-save -memory 6144 -cores 4
+          disable-animations: false
           script: |
             set -eu
             mkdir -p screenshots
-            adb install -r artifacts/app-debug.apk
+            installed=false
+            for attempt in 1 2 3; do
+              if install_output="$(adb install -r artifacts/app-debug.apk 2>&1)"; then
+                printf '%s\n' "$install_output"
+                installed=true
+                break
+              fi
+              printf '%s\n' "$install_output"
+              if ! printf '%s\n' "$install_output" | grep -Eqi 'Broken pipe|Failure calling service package'; then
+                echo "APK installation failed for a non-transient reason; not retrying."
+                exit 1
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                echo "Android package service was unavailable; retrying installation after 20 seconds (attempt $attempt/3)."
+                sleep 20
+              fi
+            done
+            if [ "$installed" != true ]; then
+              echo "APK installation failed after three transient-service retries."
+              exit 1
+            fi
             adb shell wm density 160
             adb shell wm size 360x800
             adb shell am force-stop studio.littlehomemade.morrow
