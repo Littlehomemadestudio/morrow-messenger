@@ -7,10 +7,10 @@ const config: CapacitorConfig = {
   // The Android package is a thin remote-web app shell. The website owns
   // the UI and all application data; no bundled React screen is shown.
   server: {
-    url: "https://morrow-messenger-g3vx.zai-ai.site/",
+    url: "https://morrow-messenger-qk6e.zai-ai.site/",
     androidScheme: "https",
     cleartext: false,
-    allowNavigation: ["morrow-messenger-g3vx.zai-ai.site"]
+    allowNavigation: ["morrow-messenger-qk6e.zai-ai.site"]
   },
   android: {
     allowMixedContent: false,
