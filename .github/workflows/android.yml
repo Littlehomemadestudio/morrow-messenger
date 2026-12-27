@@ -60,7 +60,7 @@ jobs:
       - name: Build web application
         run: npm run build
         env:
-          VITE_API_BASE_URL: https://morrow-messenger-ha8z.zai-ai.site
+          VITE_API_BASE_URL: https://morrow-messenger-qk6e.zai-ai.site
           VITE_APP_VERSION_CODE: ${{ github.run_number }}
           VITE_APP_VERSION_NAME: 0.4.0-build.${{ github.run_number }}
 
