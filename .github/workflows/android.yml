@@ -179,11 +179,12 @@ jobs:
   ui-smoke:
     name: Android layout and launch smoke test
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Install Android SDK packages
         run: |
