@@ -28,7 +28,7 @@ npm run dev
 
 The hosted Morrow instance runs at this public HTTPS address:
 
-`https://morrow-messenger-ha8z.zai-ai.site/`
+`https://morrow-messenger-qk6e.zai-ai.site/`
 
 It is served from the packaged Morrow server (Node HTTP API, SQLite, Socket.IO). Set `MORROW_DATA_DIR` to keep the SQLite database, uploads and keys on a persistent volume; otherwise data lives in `data/` next to the server. Self-hosting on another machine works the same way: build the client, run `npm run server` behind any HTTPS endpoint.
 
