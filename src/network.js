@@ -2,7 +2,7 @@ import { Capacitor } from "@capacitor/core";
 
 // The hosted Morrow instance is the single source of truth for API traffic.
 // Keep this fallback aligned with the remote Capacitor WebView origin.
-const nativeApiOrigin = "https://morrow-messenger-ha8z.zai-ai.site";
+const nativeApiOrigin = "https://morrow-messenger-qk6e.zai-ai.site";
 const configuredOrigin = String(import.meta.env.VITE_API_BASE_URL || "").trim();
 
 export const API_BASE_URL = (configuredOrigin || (Capacitor.isNativePlatform() ? nativeApiOrigin : "")).replace(/\/+$/, "");
