@@ -39,6 +39,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Set up Gradle and dependency cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
       - name: Install Android SDK packages
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
@@ -75,9 +80,28 @@ jobs:
             keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Assemble debug APK
+      - name: Assemble debug APK with Maven rate-limit retry
         working-directory: android
-        run: ./gradlew --no-daemon --stacktrace -PMORROW_VERSION_CODE=${{ github.run_number }} -PMORROW_VERSION_NAME=0.4.0-build.${{ github.run_number }} assembleDebug
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt/3"
+            if ./gradlew --no-daemon --stacktrace -PMORROW_VERSION_CODE=${{ github.run_number }} -PMORROW_VERSION_NAME=0.4.0-build.${{ github.run_number }} assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle-build-$attempt.log"; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$RUNNER_TEMP/gradle-build-$attempt.log"; then
+              echo "Build failed for a reason other than Maven Central rate limiting; not retrying."
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Maven Central rate-limited this build. Retrying after ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Gradle build exhausted retries after repeated Maven Central HTTP 429 responses."
+          exit 1
 
       - name: Verify APK package metadata
         run: |
